@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System 1 Router</title>
+<style>
+  :root {
+    --bg: #f8fafc; --panel: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+    --user-bubble: #2563eb; --user-text: #ffffff; --bot-bubble: #f1f5f9;
+    --edge: #94a3b8; --edge-lit: #0f172a;
+    --io-fill: #dbeafe; --io-stroke: #2563eb; --io-text: #1e3a8a;
+    --router-fill: #fef3c7; --router-stroke: #d97706; --router-text: #78350f;
+    --tool-fill: #dcfce7; --tool-stroke: #16a34a; --tool-text: #14532d;
+    --llm-fill: #fee2e2; --llm-stroke: #dc2626; --llm-text: #7f1d1d;
+    --const-fill: #f1f5f9; --const-stroke: #64748b; --const-text: #334155;
+    --accent: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120; --panel: #111827; --text: #e5e7eb; --muted: #94a3b8; --border: #1f2937;
+      --bot-bubble: #1f2937; --edge: #475569; --edge-lit: #f8fafc;
+      --io-fill: #172554; --io-stroke: #60a5fa; --io-text: #dbeafe;
+      --router-fill: #451a03; --router-stroke: #f59e0b; --router-text: #fef3c7;
+      --tool-fill: #052e16; --tool-stroke: #22c55e; --tool-text: #dcfce7;
+      --llm-fill: #450a0a; --llm-stroke: #f87171; --llm-text: #fee2e2;
+      --const-fill: #1e293b; --const-stroke: #94a3b8; --const-text: #e2e8f0;
+      --accent: #60a5fa;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+  }
+  section { height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+  section + section { border-left: 1px solid var(--border); }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* --- Chat --- */
+  #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 80%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--user-bubble); color: var(--user-text); border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--bot-bubble); border-bottom-left-radius: 4px; }
+  .msg.pending { color: var(--muted); font-style: italic; }
+  .msg.error { border: 1px solid var(--llm-stroke); }
+  .empty { margin: auto; text-align: center; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+  .chip { border: 1px solid var(--border); background: var(--panel); color: var(--text);
+          border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+  .chip:hover { border-color: var(--accent); }
+  form { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--panel); }
+  input[type=text] { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+                     background: var(--bg); color: var(--text); font: inherit; }
+  button { font: inherit; border-radius: 10px; border: 0; padding: 10px 16px; cursor: pointer;
+           background: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* --- Diagram --- */
+  #diagram-wrap { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; padding: 12px 16px 0; }
+  #caption { font-weight: 600; min-height: 1.5em; }
+  svg { width: 100%; flex: 1; min-height: 0; }
+  .node rect { stroke-width: 2; rx: 10; }
+  .node text { font-size: 13px; text-anchor: middle; dominant-baseline: middle; }
+  .node text.sub { font-size: 11px; opacity: .8; }
+  .node { opacity: .3; transition: opacity .3s; }
+  .node.visited { opacity: 1; }
+  .node.active { opacity: 1; }
+  .node.active rect { stroke-width: 4; filter: url(#glow); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { stroke-opacity: .45; } }
+  .io rect { fill: var(--io-fill); stroke: var(--io-stroke); } .io text { fill: var(--io-text); }
+  .router rect { fill: var(--router-fill); stroke: var(--router-stroke); } .router text { fill: var(--router-text); }
+  .tool rect { fill: var(--tool-fill); stroke: var(--tool-stroke); } .tool text { fill: var(--tool-text); }
+  .llm rect { fill: var(--llm-fill); stroke: var(--llm-stroke); } .llm text { fill: var(--llm-text); }
+  .const rect { fill: var(--const-fill); stroke: var(--const-stroke); } .const text { fill: var(--const-text); }
+  .edge path { fill: none; stroke: var(--edge); stroke-width: 1.5; opacity: .45; transition: all .3s; }
+  .edge.dashed path { stroke-dasharray: 5 4; }
+  .edge text { font-size: 11px; fill: var(--muted); text-anchor: middle; opacity: .6; }
+  .edge.lit path { stroke: var(--edge-lit); stroke-width: 2.5; opacity: 1; stroke-dasharray: 8 6; animation: flow .8s linear infinite; }
+  .edge.lit text { fill: var(--text); opacity: 1; font-weight: 600; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  .spinner { display: none; }
+  .thinking .spinner { display: inline; }
+  .spinner circle { fill: none; stroke: var(--llm-stroke); stroke-width: 3; stroke-dasharray: 30 60; stroke-linecap: round;
+                    transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #detail { border-top: 1px solid var(--border); padding: 12px 0 70px; min-height: 140px; max-height: 32vh; overflow-y: auto; font-size: 13px; }
+  #detail .muted { color: var(--muted); }
+  #detail pre { margin: 6px 0 0; padding: 10px; border-radius: 8px; background: var(--bot-bubble); overflow-x: auto;
+                font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 48px; align-items: center; gap: 8px; margin: 3px 0; }
+  .bar .track { height: 10px; border-radius: 5px; background: var(--bot-bubble); overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--router-stroke); border-radius: 5px; }
+  .bar.chosen { font-weight: 700; }
+  #next { position: absolute; right: 16px; bottom: 16px; padding: 12px 22px; font-size: 15px;
+          box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  #next:not(:disabled) { animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: translateX(3px); } }
+
+  @media (max-width: 800px) {
+    body { grid-template-columns: 1fr; }
+    section { height: auto; min-height: 100vh; }
+    section + section { border-left: 0; border-top: 1px solid var(--border); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<section>
+  <header>
+    <h1>Chat</h1>
+    <p>Pregunta por el tiempo, tu calendario o tus tareas. Responde siempre en español.</p>
+  </header>
+  <div id="messages">
+    <div class="empty" id="empty">
+      Escribe una pregunta o prueba un ejemplo:
+      <div class="chips">
+        <button class="chip" type="button">¿Lloverá en Madrid mañana?</button>
+        <button class="chip" type="button">¿Tengo reuniones el 9 de noviembre?</button>
+        <button class="chip" type="button">¿Qué tareas están pendientes?</button>
+        <button class="chip" type="button">Cuéntame un chiste</button>
+      </div>
+    </div>
+  </div>
+  <form id="form">
+    <input id="question" type="text" placeholder="Escribe tu pregunta…" autocomplete="off" maxlength="500">
+    <button id="send" type="submit">Enviar</button>
+  </form>
+</section>
+
+<section>
+  <header>
+    <h1>Agente</h1>
+    <p>Router System 1 (Strands Decider 2B) → herramienta → LLM local. Pulsa «Siguiente» para avanzar.</p>
+  </header>
+  <div id="diagram-wrap">
+    <div id="caption">Esperando una pregunta…</div>
+    <svg id="svg" viewBox="0 0 820 580" role="img" aria-label="Diagrama del agente"></svg>
+    <div id="detail"><span class="muted">Aquí aparecerán los datos de cada paso.</span></div>
+    <button id="next" type="button" disabled>Siguiente ▶</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- diagram layout
+// Coordinates are node centers. Ids match `Step.node` from the server (routes and constant names).
+const NODES = [
+  { id: "user", x: 410, y: 40, w: 240, h: 46, cls: "io", lines: ["Pregunta del usuario"] },
+  { id: "router", x: 410, y: 145, w: 280, h: 62, cls: "router", lines: ["Strands Decider 2B", "modelo System 1 · local"] },
+  { id: "weather", x: 130, y: 280, w: 112, h: 58, cls: "tool", lines: ["Tool Clima", "lugar + fecha"] },
+  { id: "calendar", x: 254, y: 280, w: 112, h: 58, cls: "tool", lines: ["Tool Calendario", "CSV simulado"] },
+  { id: "todo", x: 378, y: 280, w: 112, h: 58, cls: "tool", lines: ["Tool To-Do", "tarea → estado"] },
+  { id: "NOT_APPLICABLE_MESSAGE", x: 502, y: 280, w: 112, h: 58, cls: "const", lines: ["NOT_APPLICABLE", "(constante)"] },
+  { id: "CLARIFICATION_MESSAGE", x: 626, y: 280, w: 112, h: 58, cls: "const", lines: ["CLARIFICATION", "(constante)"] },
+  { id: "ROUTER_ERROR_MESSAGE", x: 750, y: 280, w: 112, h: 58, cls: "const", lines: ["ROUTER_ERROR", "(constante)"] },
+  { id: "llm", x: 254, y: 415, w: 270, h: 62, cls: "llm", lines: ["LLM Qwen2.5-1.5B-Instruct", "pregunta + resultado → respuesta"] },
+  { id: "final", x: 520, y: 535, w: 220, h: 46, cls: "io", lines: ["Respuesta final"] },
+];
+const CONSTANTS = ["NOT_APPLICABLE_MESSAGE", "CLARIFICATION_MESSAGE", "ROUTER_ERROR_MESSAGE"];
+const EDGES = [
+  { from: "user", to: "router" },
+  { from: "router", to: "weather", label: "weather" },
+  { from: "router", to: "calendar", label: "calendar" },
+  { from: "router", to: "todo", label: "todo" },
+  { from: "router", to: "NOT_APPLICABLE_MESSAGE", label: "not_applicable" },
+  { from: "router", to: "CLARIFICATION_MESSAGE", label: "confianza baja", dashed: true },
+  { from: "router", to: "ROUTER_ERROR_MESSAGE", label: "error", dashed: true },
+  { from: "weather", to: "llm" }, { from: "calendar", to: "llm" }, { from: "todo", to: "llm" },
+  { from: "user", to: "llm", label: "pregunta original", side: true },
+  { from: "llm", to: "final" },
+  ...CONSTANTS.map((c) => ({ from: c, to: "final" })),
+];
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg");
+const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+function drawDiagram() {
+  const defs = el("defs", {}, svg);
+  const glow = el("filter", { id: "glow", x: "-30%", y: "-30%", width: "160%", height: "160%" }, defs);
+  el("feGaussianBlur", { stdDeviation: "4", result: "b" }, glow);
+  const merge = el("feMerge", {}, glow);
+  el("feMergeNode", { in: "b" }, merge);
+  el("feMergeNode", { in: "SourceGraphic" }, merge);
+  for (const [id, color] of [["arrow", "var(--edge)"], ["arrow-lit", "var(--edge-lit)"]]) {
+    const m = el("marker", { id, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", style: `fill:${color}` }, m);
+  }
+
+  const edgeLayer = el("g", {}, svg);
+  for (const e of EDGES) {
+    const a = byId[e.from], b = byId[e.to];
+    const g = el("g", { class: "edge" + (e.dashed ? " dashed" : ""), id: `edge-${e.from}-${e.to}` }, edgeLayer);
+    let d, lx, ly;
+    if (e.side) {  // user -> llm, down the left margin
+      const sx = a.x - a.w / 2, sy = a.y, tx = b.x - b.w / 2, ty = b.y;
+      d = `M${sx},${sy} C 20,${sy} 20,${ty} ${tx},${ty}`;
+      lx = 52; ly = (sy + ty) / 2 - 40;
+    } else {
+      const sx = a.x, sy = a.y + a.h / 2, tx = b.x, ty = b.y - b.h / 2, my = (sy + ty) / 2;
+      d = `M${sx},${sy} C ${sx},${my} ${tx},${my} ${tx},${ty}`;
+      lx = tx; ly = ty - 9;
+    }
+    el("path", { d, "marker-end": "url(#arrow)" }, g);
+    if (e.label) {
+      const t = el("text", { x: lx, y: ly }, g);
+      if (e.side) t.setAttribute("transform", `rotate(-90 ${lx} ${ly})`);
+      t.textContent = e.label;
+    }
+  }
+
+  for (const n of NODES) {
+    const g = el("g", { class: `node ${n.cls}`, id: `node-${n.id}` }, svg);
+    el("rect", { x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: 10 }, g);
+    const offset = n.lines.length === 1 ? [0] : [-9, 10];
+    n.lines.forEach((line, i) => {
+      const t = el("text", { x: n.x, y: n.y + offset[i], class: i ? "sub" : "" }, g);
+      t.textContent = line;
+    });
+    if (n.id === "llm") {
+      const s = el("g", { class: "spinner" }, g);
+      el("circle", { cx: n.x + n.w / 2 - 18, cy: n.y - n.h / 2 + 16, r: 9 }, s);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- diagram state
+function resetDiagram() {
+  svg.querySelectorAll(".node").forEach((n) => n.classList.remove("active", "visited", "thinking"));
+  svg.querySelectorAll(".edge").forEach((e) => {
+    e.classList.remove("lit");
+    e.querySelector("path").setAttribute("marker-end", "url(#arrow)");
+  });
+}
+function activate(...ids) {  // the previous active nodes become "visited"
+  svg.querySelectorAll(".node.active").forEach((n) => { n.classList.remove("active", "thinking"); n.classList.add("visited"); });
+  for (const id of ids) document.getElementById(`node-${id}`).classList.add("active");
+}
+function light(from, to) {
+  const e = document.getElementById(`edge-${from}-${to}`);
+  if (!e) return;
+  e.classList.add("lit");
+  e.querySelector("path").setAttribute("marker-end", "url(#arrow-lit)");
+}
+
+// ---------------------------------------------------------------- detail panel
+const detail = document.getElementById("detail");
+const caption = document.getElementById("caption");
+function h(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+function showRouter(record) {
+  detail.replaceChildren();
+  if (record.reason === "error" || record.reason === "timeout") {
+    detail.append(h("div", `El router ha fallado (${record.reason}). No se llama a ninguna herramienta.`));
+    return;
+  }
+  const conf = record.confidence;
+  detail.append(h("div", `Ruta elegida: ${record.chosen_route} · confianza ${conf.toFixed(2)}`));
+  const probs = Object.entries(record.probabilities).sort((a, b) => b[1] - a[1]);
+  for (const [route, p] of probs) {
+    const row = h("div", null, "bar" + (route === record.chosen_route ? " chosen" : ""));
+    const track = h("div", null, "track"), fill = h("div", null, "fill");
+    fill.style.width = `${Math.round(p * 100)}%`;
+    track.append(fill);
+    row.append(h("span", route), track, h("span", p.toFixed(2)));
+    detail.append(row);
+  }
+  detail.append(h("div", "La probabilidad más alta se reescala a una confianza entre 0 y 1.", "muted"));
+}
+function showTool(record) {
+  detail.replaceChildren(h("div", `Resultado de la herramienta «${record.chosen_route}»:`),
+                         h("pre", JSON.stringify(record.tool_result, null, 2)));
+}
+function showConstant(step) {
+  const why = { low_confidence: "La confianza está por debajo del umbral.",
+                genuine_not_applicable: "La pregunta no encaja en ninguna herramienta.",
+                error: "El router ha devuelto un error.", timeout: "El router no ha respondido a tiempo." };
+  detail.replaceChildren(h("div", `${why[step.record.reason] || ""} Se devuelve un mensaje fijo y no se carga el LLM.`),
+                         h("pre", step.answer));
+}
+
+// ---------------------------------------------------------------- chat + run control
+const messages = document.getElementById("messages");
+const form = document.getElementById("form");
+const input = document.getElementById("question");
+const send = document.getElementById("send");
+const next = document.getElementById("next");
+let runId = null, lastStep = null, pendingBubble = null;
+
+function addMsg(text, cls) {
+  document.getElementById("empty")?.remove();
+  const m = h("div", text, `msg ${cls}`);
+  messages.append(m);
+  messages.scrollTop = messages.scrollHeight;
+  return m;
+}
+function setBusy(busy) { input.disabled = busy; send.disabled = busy; if (!busy) input.focus(); }
+
+async function post(url, body) {
+  const resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: body ? JSON.stringify(body) : undefined });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+function render(step) {
+  lastStep = step;
+  const r = step.record;
+  if (step.stage === "router") {
+    light("user", "router");
+    activate("user");
+    activate("router");
+    caption.textContent = r.chosen_route
+      ? `Paso 1 · El router elige «${r.chosen_route}»`
+      : "Paso 1 · El router ha fallado";
+    showRouter(r);
+  } else if (step.stage === "tool") {
+    light("router", step.node);
+    activate(step.node);
+    caption.textContent = `Paso 2 · Se llama a la herramienta «${step.node}»`;
+    showTool(r);
+  } else if (step.stage === "constant") {
+    light("router", step.node);
+    activate(step.node);
+    light(step.node, "final");
+    activate("final");
+    caption.textContent = "Paso 2 · Respuesta constante, sin LLM";
+    showConstant(step);
+  } else if (step.stage === "llm") {
+    light("llm", "final");
+    activate("final");
+    caption.textContent = "Paso 3 · El LLM ha escrito la respuesta final";
+    detail.replaceChildren(h("div", "Respuesta del LLM:"), h("pre", step.answer));
+  }
+  if (step.done) finish(step.answer);
+  else next.disabled = false;
+}
+
+function finish(answer) {
+  pendingBubble.remove();
+  addMsg(answer, "bot");
+  runId = null;
+  next.disabled = true;
+  setBusy(false);
+}
+
+function fail(err) {
+  pendingBubble?.remove();
+  addMsg(`No se ha podido contactar con el servidor (${err.message}).`, "bot error");
+  caption.textContent = "Error";
+  runId = null;
+  next.disabled = true;
+  setBusy(false);
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || runId) return;
+  input.value = "";
+  setBusy(true);
+  resetDiagram();
+  activate("user");
+  caption.textContent = "Paso 1 · El router está clasificando la pregunta…";
+  detail.replaceChildren(h("span", "Llamando al router…", "muted"));
+  addMsg(question, "user");
+  pendingBubble = addMsg("Pulsa «Siguiente» para avanzar por el diagrama…", "bot pending");
+  try {
+    const data = await post("/api/runs", { question });
+    runId = data.run_id;
+    render(data.step);
+  } catch (err) { fail(err); }
+}
+
+async function advance() {
+  if (!runId || next.disabled) return;
+  next.disabled = true;
+  if (lastStep?.stage === "tool") {  // the slow stage: show it running before the request returns
+    light(lastStep.node, "llm");
+    light("user", "llm");
+    activate("llm");
+    document.getElementById("node-llm").classList.add("thinking");
+    caption.textContent = "Paso 3 · El LLM está escribiendo la respuesta…";
+    detail.replaceChildren(h("span", "Generando en CPU (puede tardar unos 25 s; la primera vez descarga el modelo)…", "muted"));
+  }
+  try {
+    const data = await post(`/api/runs/${runId}/next`);
+    render(data.step);
+  } catch (err) { fail(err); }
+}
+
+drawDiagram();
+form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+next.addEventListener("click", advance);
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => ask(c.textContent)));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" && document.activeElement !== input) advance();
+});
+input.focus();
+</script>
+</body>
+</html>

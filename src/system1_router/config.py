@@ -1,0 +1,26 @@
+"""Constants and settings. Settings can be overridden with environment variables."""
+
+import os
+from pathlib import Path
+
+# Constant answers that skip the LLM (text from the spec). The agent answers only in Spanish.
+NOT_APPLICABLE_MESSAGE = "No puedo responder a esta pregunta, haz otra."
+CLARIFICATION_MESSAGE = "No estoy seguro de qué me preguntas. ¿Puedes reformularlo o dar más detalles?"
+ROUTER_ERROR_MESSAGE = "Algo ha salido mal, inténtalo de nuevo."
+
+# Router (Strands Decider 2B served locally).
+ROUTER_URL = os.environ.get("S1_ROUTER_URL", "http://127.0.0.1:8000")
+ROUTER_TIMEOUT_S = float(os.environ.get("S1_ROUTER_TIMEOUT_S", "30"))
+ROUTER_RETRIES = 1
+
+# PLACEHOLDER: tune on a labelled question set (30-50 per route) before trusting it.
+CONFIDENCE_THRESHOLD = float(os.environ.get("S1_CONFIDENCE_THRESHOLD", "0.3"))
+
+# Final LLM (local Hugging Face model, CPU).
+LLM_MODEL_ID = os.environ.get("S1_LLM_MODEL_ID", "Qwen/Qwen2.5-1.5B-Instruct")
+LLM_MAX_NEW_TOKENS = int(os.environ.get("S1_LLM_MAX_NEW_TOKENS", "200"))
+
+# Mock calendar data.
+CALENDAR_CSV = Path(
+    os.environ.get("S1_CALENDAR_CSV", Path(__file__).parent / "data" / "calendar.csv")
+)
