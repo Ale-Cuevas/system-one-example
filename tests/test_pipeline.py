@@ -71,7 +71,7 @@ def test_llm_receives_question_and_tool_result():
     prompt_text = json.dumps(seen, ensure_ascii=False)
     assert "Meetings on November 9?" in prompt_text
     assert "Reunión diaria del equipo" in prompt_text  # unescaped, so the LLM can copy it
-    assert "solo en español" in prompt_text
+    assert "siempre contesta en español" in prompt_text
 
 
 def test_constant_messages_are_spanish():

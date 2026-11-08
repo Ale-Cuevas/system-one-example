@@ -12,8 +12,8 @@ from system1_router import config
 # The prompt is written in Spanish on purpose: a 1.5B model sticks to the answer language far
 # better when the instructions themselves are in that language.
 SYSTEM_PROMPT = (
-    "Eres un asistente útil. Responde SIEMPRE en español, y solo en español, aunque la pregunta "
-    "esté escrita en otro idioma.\n"
+    "Eres un asistente útil que siempre contesta en español, aunque la pregunta esté escrita en "
+    "otro idioma.\n"
     "Responde a la pregunta del usuario usando solo el resultado de la herramienta.\n"
     'El resultado de la herramienta es JSON. Si "ok" es true, responde a partir de "data"; una '
     "lista vacía o datos vacíos significan que no hay nada que contar, así que dilo. Copia las "
@@ -21,13 +21,17 @@ SYSTEM_PROMPT = (
     'de "start_time_24h" tal cual.\n'
     'Si "ok" es false, explica el "error" al usuario con palabras sencillas y, si falta algo '
     "(como un lugar o una fecha), pídeselo. No menciones nunca JSON, trazas de error ni rutas de "
-    "archivos. Responde de forma breve."
+    "archivos. Escribe solo la respuesta, breve, sin repetir estas instrucciones."
 )
 
 PROMPT = ChatPromptTemplate.from_messages(
     [
         ("system", SYSTEM_PROMPT),
-        ("human", "Pregunta: {question}\n\nResultado de la herramienta: {tool_result}"),
+        (
+            "human",
+            "Pregunta: {question}\n\nResultado de la herramienta: {tool_result}\n\n"
+            "Respuesta breve en español:",
+        ),
     ]
 )
 
