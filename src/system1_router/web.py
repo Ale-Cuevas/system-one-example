@@ -1,4 +1,4 @@
-"""Local step-by-step demo UI: `uv run system1-router-web --fake-router`, then open the page.
+"""Local step-by-step demo UI: `uv run system1-router-web --router fake`, then open the page.
 
 The page sends a question, and the server runs `pipeline.iter_steps` one stage per request, so the
 diagram can pause after each stage until the user presses "Siguiente".
@@ -20,7 +20,8 @@ from pydantic import BaseModel, Field
 
 from system1_router import config
 from system1_router.pipeline import Step, iter_steps
-from system1_router.router import FakeRouter, Router, StrandsDeciderRouter
+from system1_router.cli import add_router_args, router_from_args
+from system1_router.router import Router
 
 STATIC_DIR = Path(__file__).parent / "web_static"
 MAX_RUNS = 20  # abandoned runs (page reloaded mid-run) are dropped, oldest first
@@ -63,6 +64,10 @@ def create_app(
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/api/info")
+    def info() -> dict[str, Any]:
+        return {"router_name": getattr(router, "name", type(router).__name__)}
+
     @app.post("/api/runs")
     def start_run(body: Question) -> dict[str, Any]:
         run_id = uuid.uuid4().hex
@@ -88,11 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     import uvicorn
 
     parser = argparse.ArgumentParser(prog="system1-router-web", description=__doc__)
-    parser.add_argument(
-        "--fake-router",
-        action="store_true",
-        help="use the keyword router instead of the Strands Decider server",
-    )
+    add_router_args(parser)
     parser.add_argument(
         "--threshold",
         type=float,
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    router = FakeRouter() if args.fake_router else StrandsDeciderRouter()
+    router = router_from_args(args)
     print(f"Demo en http://{args.host}:{args.port}")
     uvicorn.run(create_app(router, threshold=args.threshold), host=args.host, port=args.port)
     return 0

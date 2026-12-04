@@ -97,6 +97,7 @@
   .bar .track { height: 10px; border-radius: 5px; background: var(--bot-bubble); overflow: hidden; }
   .bar .fill { height: 100%; background: var(--router-stroke); border-radius: 5px; }
   .bar.chosen { font-weight: 700; }
+  .stats { margin-top: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
   #next { position: absolute; right: 16px; bottom: 16px; padding: 12px 22px; font-size: 15px;
           box-shadow: 0 4px 14px rgba(0,0,0,.18); }
   #next:not(:disabled) { animation: nudge 1.6s ease-in-out infinite; }
@@ -136,7 +137,7 @@
 <section>
   <header>
     <h1>Agente</h1>
-    <p>Router System 1 (Strands Decider 2B) → herramienta → LLM local. Pulsa «Siguiente» para avanzar.</p>
+    <p>Router <span id="router-title">System 1 (Strands Decider 2B)</span> → herramienta → LLM local. Pulsa «Siguiente» para avanzar.</p>
   </header>
   <div id="diagram-wrap">
     <div id="caption">Esperando una pregunta…</div>
@@ -162,6 +163,12 @@ const NODES = [
   { id: "llm", x: 254, y: 415, w: 270, h: 62, cls: "llm", lines: ["LLM Qwen2.5-1.5B-Instruct", "pregunta + resultado → respuesta"] },
   { id: "final", x: 520, y: 535, w: 220, h: 46, cls: "io", lines: ["Respuesta final"] },
 ];
+// Router node label per `router_name` (from /api/info and every step's record).
+const ROUTERS = {
+  strands_decider: { title: "System 1 (Strands Decider 2B)", lines: ["Strands Decider 2B", "modelo System 1 · local"] },
+  llm: { title: "LLM (Qwen2.5-1.5B, por prompt)", lines: ["Router LLM: Qwen2.5-1.5B", "prompt → etiqueta · local"] },
+  fake: { title: "de palabras clave (sin modelo)", lines: ["Router de palabras clave", "FakeRouter · sin modelo"] },
+};
 const CONSTANTS = ["NOT_APPLICABLE_MESSAGE", "CLARIFICATION_MESSAGE", "ROUTER_ERROR_MESSAGE"];
 const EDGES = [
   { from: "user", to: "router" },
@@ -226,7 +233,7 @@ function drawDiagram() {
     el("rect", { x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: 10 }, g);
     const offset = n.lines.length === 1 ? [0] : [-9, 10];
     n.lines.forEach((line, i) => {
-      const t = el("text", { x: n.x, y: n.y + offset[i], class: i ? "sub" : "" }, g);
+      const t = el("text", { x: n.x, y: n.y + offset[i], class: i ? "sub" : "", "data-line": i }, g);
       t.textContent = line;
     });
     if (n.id === "llm") {
@@ -234,6 +241,13 @@ function drawDiagram() {
       el("circle", { cx: n.x + n.w / 2 - 18, cy: n.y - n.h / 2 + 16, r: 9 }, s);
     }
   }
+}
+
+function setRouter(name) {
+  const r = ROUTERS[name];
+  if (!r) return;
+  document.getElementById("router-title").textContent = r.title;
+  document.querySelectorAll("#node-router text").forEach((t) => { t.textContent = r.lines[t.dataset.line]; });
 }
 
 // ---------------------------------------------------------------- diagram state
@@ -260,10 +274,23 @@ const detail = document.getElementById("detail");
 const caption = document.getElementById("caption");
 function h(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 
+const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+function stats(record, stage) {  // "Tiempo: 812 ms · tokens: 143 de entrada, 3 de salida"
+  const ms = record.timings_ms?.[stage];
+  if (ms == null) return null;
+  let text = `Tiempo: ${fmtMs(ms)}`;
+  const t = record.tokens?.[stage];
+  if (t) text += ` · tokens: ${t.estimated ? "~" : ""}${t.input_tokens} de entrada, ${t.output_tokens} de salida${t.estimated ? " (estimado)" : ""}`;
+  else if (stage in (record.tokens || {})) text += " · tokens: no disponibles";
+  return h("div", text, "stats");
+}
+const total = (record) => h("div", `Tiempo total de las etapas: ${fmtMs(record.timings_ms?.total ?? 0)}`, "stats");
+
 function showRouter(record) {
   detail.replaceChildren();
   if (record.reason === "error" || record.reason === "timeout") {
     detail.append(h("div", `El router ha fallado (${record.reason}). No se llama a ninguna herramienta.`));
+    detail.append(stats(record, "router") ?? "");
     return;
   }
   const conf = record.confidence;
@@ -277,18 +304,21 @@ function showRouter(record) {
     row.append(h("span", route), track, h("span", p.toFixed(2)));
     detail.append(row);
   }
-  detail.append(h("div", "La probabilidad más alta se reescala a una confianza entre 0 y 1.", "muted"));
+  detail.append(h("div", record.router_name === "llm"
+    ? "El router LLM no da probabilidades: la ruta elegida vale 1 y la confianza es siempre 1."
+    : "La probabilidad más alta se reescala a una confianza entre 0 y 1.", "muted"));
+  detail.append(stats(record, "router") ?? "");
 }
 function showTool(record) {
   detail.replaceChildren(h("div", `Resultado de la herramienta «${record.chosen_route}»:`),
-                         h("pre", JSON.stringify(record.tool_result, null, 2)));
+                         h("pre", JSON.stringify(record.tool_result, null, 2)), stats(record, "tool") ?? "");
 }
 function showConstant(step) {
   const why = { low_confidence: "La confianza está por debajo del umbral.",
                 genuine_not_applicable: "La pregunta no encaja en ninguna herramienta.",
                 error: "El router ha devuelto un error.", timeout: "El router no ha respondido a tiempo." };
   detail.replaceChildren(h("div", `${why[step.record.reason] || ""} Se devuelve un mensaje fijo y no se carga el LLM.`),
-                         h("pre", step.answer));
+                         h("pre", step.answer), total(step.record));
 }
 
 // ---------------------------------------------------------------- chat + run control
@@ -318,6 +348,7 @@ async function post(url, body) {
 function render(step) {
   lastStep = step;
   const r = step.record;
+  setRouter(r.router_name);
   if (step.stage === "router") {
     light("user", "router");
     activate("user");
@@ -342,7 +373,7 @@ function render(step) {
     light("llm", "final");
     activate("final");
     caption.textContent = "Paso 3 · El LLM ha escrito la respuesta final";
-    detail.replaceChildren(h("div", "Respuesta del LLM:"), h("pre", step.answer));
+    detail.replaceChildren(h("div", "Respuesta del LLM:"), h("pre", step.answer), stats(r, "llm") ?? "", total(r));
   }
   if (step.done) finish(step.answer);
   else next.disabled = false;
@@ -401,6 +432,7 @@ async function advance() {
 }
 
 drawDiagram();
+fetch("/api/info").then((r) => r.json()).then((info) => setRouter(info.router_name)).catch(() => {});
 form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
 next.addEventListener("click", advance);
 document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => ask(c.textContent)));

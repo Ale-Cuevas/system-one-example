@@ -22,6 +22,7 @@ dependencies = [
 [project.scripts]
 system1-router = "system1_router.cli:main"
 system1-router-web = "system1_router.web:main"
+system1-router-bench = "system1_router.bench:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

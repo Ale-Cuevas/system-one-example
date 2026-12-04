@@ -9,12 +9,24 @@ Route = Literal["weather", "calendar", "todo", "not_applicable"]
 ROUTES: tuple[Route, ...] = ("weather", "calendar", "todo", "not_applicable")
 
 
+class TokenUsage(BaseModel):
+    """Tokens one model call used. `estimated`: counted outside the model (e.g. the decider)."""
+
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    estimated: bool = False
+
+
 class RouterResponse(BaseModel):
-    """What the router returns: the top label, per-label probabilities and a confidence score."""
+    """What the router returns: the top label, per-label probabilities and a confidence score.
+
+    `usage` is not part of the decider wire format; the router client fills it in.
+    """
 
     choice: Route
     probabilities: dict[Route, float]
     confidence: float = Field(ge=0.0, le=1.0)
+    usage: TokenUsage | None = None
 
 
 # --- Tool inputs -------------------------------------------------------------

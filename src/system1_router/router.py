@@ -16,14 +16,16 @@ import logging
 import os
 import re
 import unicodedata
-from typing import Any, Protocol
+from collections.abc import Callable
+from functools import lru_cache
+from typing import Any, Literal, Protocol
 
 import httpx
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
 from system1_router import config
-from system1_router.schemas import ROUTES, Route, RouterResponse
+from system1_router.schemas import ROUTES, Route, RouterResponse, TokenUsage
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +54,42 @@ class Router(Protocol):
     def __call__(self, question: str) -> RouterResponse: ...
 
 
+def normalize(text: str) -> str:
+    """Lowercase and strip accents ("Reunión" -> "reunion")."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def routing_text(question: str) -> str:
+    """The information the decider gets, as plain text: question, instructions and criteria."""
+    lines = [question, INSTRUCTIONS] + [f"{route}: {desc}" for route, desc in CRITERIA.items()]
+    return "\n".join(lines)
+
+
+@lru_cache(maxsize=4)
+def _load_tokenizer(model_id: str) -> Any:
+    try:
+        from transformers import AutoTokenizer
+
+        return AutoTokenizer.from_pretrained(model_id)
+    except Exception as e:  # offline, unknown id...: tokens are optional, routing is not
+        log.warning("decider tokenizer %r unavailable, no token estimate: %r", model_id, e)
+        return None
+
+
+def decider_token_count(text: str) -> int | None:
+    """Estimate the decider's input tokens with its own tokenizer (None if unavailable).
+
+    It is an estimate: the server wraps the request in its own template, which we can't see.
+    """
+    if not config.DECIDER_TOKENIZER_ID:
+        return None
+    tokenizer = _load_tokenizer(config.DECIDER_TOKENIZER_ID)
+    if tokenizer is None:
+        return None
+    return len(tokenizer.encode(text, add_special_tokens=False))
+
+
 def build_request(question: str) -> dict[str, Any]:
     """SystemOneRequest body with a single `choice` question named "route"."""
     return {
@@ -71,8 +109,23 @@ def parse_response(payload: dict[str, Any]) -> RouterResponse:
     return RouterResponse.model_validate(answer)
 
 
+def server_usage(payload: dict[str, Any]) -> TokenUsage | None:
+    """Token counts the server reports in a top-level "usage" object, if it sends one."""
+    usage = payload.get("usage") if isinstance(payload, dict) else None
+    try:
+        return TokenUsage.model_validate(usage) if isinstance(usage, dict) else None
+    except ValidationError:
+        return None
+
+
 class StrandsDeciderRouter:
-    """HTTP client for the local Strands Decider server: retries once, then raises RouterError."""
+    """HTTP client for the local Strands Decider server: retries once, then raises RouterError.
+
+    It also fills `usage`: the server's own counts when the reply has a "usage" object, otherwise
+    input tokens estimated with the decider's tokenizer and 0 output tokens (it generates none).
+    """
+
+    name = "strands_decider"
 
     def __init__(
         self,
@@ -80,10 +133,12 @@ class StrandsDeciderRouter:
         timeout_s: float = config.ROUTER_TIMEOUT_S,
         retries: int = config.ROUTER_RETRIES,
         client: httpx.Client | None = None,
+        token_counter: Callable[[str], int | None] = decider_token_count,
     ) -> None:
         self.url = base_url.rstrip("/") + ROUTER_PATH
         self.retries = retries
         self.client = client or httpx.Client(timeout=timeout_s)
+        self.token_counter = token_counter
 
     def __call__(self, question: str) -> RouterResponse:
         last_error: Exception | None = None
@@ -91,12 +146,23 @@ class StrandsDeciderRouter:
             try:
                 resp = self.client.post(self.url, json=build_request(question))
                 resp.raise_for_status()
-                return parse_response(resp.json())
+                payload = resp.json()
+                response = parse_response(payload)
+                break
             except (httpx.HTTPError, ValueError, ValidationError) as e:
                 last_error = e
                 log.warning("router attempt %d failed: %r", attempt + 1, e)
-        timed_out = isinstance(last_error, httpx.TimeoutException)
-        raise RouterError(repr(last_error), timeout=timed_out) from last_error
+        else:
+            timed_out = isinstance(last_error, httpx.TimeoutException)
+            raise RouterError(repr(last_error), timeout=timed_out) from last_error
+        response.usage = server_usage(payload) or self._estimate_usage(question)
+        return response
+
+    def _estimate_usage(self, question: str) -> TokenUsage | None:
+        n_in = self.token_counter(routing_text(question))
+        if n_in is None:
+            return None
+        return TokenUsage(input_tokens=n_in, output_tokens=0, estimated=True)
 
 
 class FakeRouter:
@@ -104,6 +170,8 @@ class FakeRouter:
 
     Matches English and Spanish keywords; accents are stripped before matching.
     """
+
+    name = "fake"
 
     KEYWORDS: dict[Route, tuple[str, ...]] = {
         "weather": (
@@ -122,8 +190,7 @@ class FakeRouter:
     }
 
     def __call__(self, question: str) -> RouterResponse:
-        text = unicodedata.normalize("NFKD", question.lower())
-        text = "".join(c for c in text if not unicodedata.combining(c))
+        text = normalize(question)
         words = set()
         for w in re.findall(r"[a-z-]+", text):
             # Singular forms: "tasks" -> "task", "reuniones" -> "reunion", "tareas" -> "tarea".
@@ -139,6 +206,23 @@ class FakeRouter:
         # Same definition as the spec: top probability rescaled so even split = 0, certain = 1.
         confidence = max(0.0, (probs[choice] - 1 / n) / (1 - 1 / n))
         return RouterResponse(choice=choice, probabilities=probs, confidence=round(confidence, 4))
+
+
+RouterKind = Literal["decider", "fake", "llm"]
+ROUTER_KINDS: tuple[RouterKind, ...] = ("decider", "fake", "llm")
+
+
+def make_router(kind: RouterKind) -> Router:
+    """Build a router by name (shared by the CLI, the web demo and the benchmark)."""
+    if kind == "decider":
+        return StrandsDeciderRouter()
+    if kind == "fake":
+        return FakeRouter()
+    if kind == "llm":
+        from system1_router.llm_router import LLMRouter
+
+        return LLMRouter()
+    raise ValueError(f"unknown router {kind!r}")
 
 
 def as_runnable(router: Router) -> RunnableLambda:

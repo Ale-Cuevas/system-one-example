@@ -12,6 +12,14 @@ ROUTER_ERROR_MESSAGE = "Algo ha salido mal, inténtalo de nuevo."
 ROUTER_URL = os.environ.get("S1_ROUTER_URL", "http://127.0.0.1:8000")
 ROUTER_TIMEOUT_S = float(os.environ.get("S1_ROUTER_TIMEOUT_S", "30"))
 ROUTER_RETRIES = 1
+# Tokenizer used to estimate the decider's input tokens (tokenizer files only, no weights).
+# Empty turns the estimate off.
+DECIDER_TOKENIZER_ID = os.environ.get(
+    "S1_DECIDER_TOKENIZER_ID", "StrandsAgents/strands-decider-2B-hobson-v19"
+)
+
+# LLM router (the baseline the decider is compared with): same model as the final LLM.
+ROUTER_LLM_MAX_NEW_TOKENS = int(os.environ.get("S1_ROUTER_LLM_MAX_NEW_TOKENS", "10"))
 
 # PLACEHOLDER: tune on a labelled question set (30-50 per route) before trusting it.
 CONFIDENCE_THRESHOLD = float(os.environ.get("S1_CONFIDENCE_THRESHOLD", "0.3"))

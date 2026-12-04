@@ -1,0 +1,25 @@
+question,expected_route
+¿Lloverá en Madrid mañana?,weather
+¿Qué tiempo hará en Sevilla el sábado?,weather
+¿Hará frío en Bilbao el 12 de noviembre?,weather
+Will it be sunny in Barcelona tomorrow?,weather
+What's the weather forecast for Valencia on Friday?,weather
+How hot will it get in Seville next Monday?,weather
+¿Tengo reuniones el 9 de noviembre?,calendar
+¿Qué hay en mi agenda mañana?,calendar
+¿Estoy ocupado el lunes por la tarde?,calendar
+What meetings do I have on November 10?,calendar
+Is there anything on my calendar tomorrow?,calendar
+Do I have an appointment on Friday?,calendar
+¿Qué tareas están pendientes?,todo
+¿Ya he terminado la tarea de la compra?,todo
+¿Qué me queda por hacer de mi lista?,todo
+Which tasks are still pending?,todo
+Show me my to-do list.,todo
+Have I finished all my tasks?,todo
+Cuéntame un chiste,not_applicable
+¿Quién ganó el Mundial de 2010?,not_applicable
+¿Cuánto es 17 por 23?,not_applicable
+Translate 'good morning' into French.,not_applicable
+Who wrote Don Quixote?,not_applicable
+Recommend me a good book.,not_applicable

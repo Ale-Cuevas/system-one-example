@@ -1,4 +1,4 @@
-# System 1 Router: especificación del diagrama (v9)
+# System 1 Router: especificación del diagrama (v10)
 
 Origen: diagrama dibujado a mano por Alejandro (etiquetas originales en español; traducidas al inglés en v4 y de vuelta al español en v7, ver `label_to_id`).
 Propósito: presentación breve sobre cómo usar un modelo System 1 para enrutar herramientas. Modelo mostrado: **Strands Decider 2B**, ejecutado en local.
@@ -15,12 +15,13 @@ Registro de cambios
 - v7: el agente responde siempre y solo en español. El prompt del LLM está en español; los tres mensajes constantes, los errores de las herramientas ("lugar no encontrado", "fecha no encontrada") y los datos simulados (condiciones del tiempo, tareas, títulos del calendario) también. La hora preformateada pasa de `start_time_12h` ("4:00 PM") a `start_time_24h` ("16:00"). Las preguntas pueden llegar en español o en inglés: dateparser usa `es` y `en`, el patrón de lugar acepta "en <Lugar>" y el router de palabras clave (`FakeRouter`) reconoce palabras en español. El resultado de la herramienta se envía al LLM sin escapar los acentos. Esta especificación vuelve a estar en español.
 - v8: colores en el diagrama Mermaid: la pregunta del usuario y la respuesta final en azul, el modelo System 1 en ámbar, las herramientas en verde; el LLM en rojo (fondo rojo claro y borde rojo). Sin cambios de comportamiento.
 - v9: interfaz web local para la demo (`uv run system1-router-web`): chat a la izquierda y el diagrama del agente a la derecha, que se ilumina etapa por etapa (router → herramienta o constante → LLM) y se pausa entre etapas hasta pulsar «Siguiente». El pipeline se expone como generador de pasos (`iter_steps`); `run()` lo consume entero. Sin cambios en el enrutado.
+- v10: medición de tiempo y de tokens, y un router LLM para comparar. Cada ejecución registra `router_name`, `timings_ms` (router, tool, llm y total = suma de las etapas) y `tokens` (router y llm). El router se elige con `--router {decider,fake,llm}`: `llm` le pide al mismo Qwen2.5-1.5B que nombre la ruta, con las mismas instructions y criteria que el decider. Los tokens del LLM se cuentan con su tokenizer; los del decider salen del campo `usage` de su respuesta (strands-decider 0.3.0 lo devuelve) y, si falta, se estiman con su tokenizer (0 de salida). Nuevo comando `uv run system1-router-bench` con un conjunto de 24 preguntas etiquetadas.
 
 ## 1. Flujo (Mermaid)
 
 ```mermaid
 flowchart LR
-    U["Pregunta del usuario"] --> R["Redirigir pregunta<br/>MODELO SYSTEM 1: Strands Decider 2B (local)"]
+    U["Pregunta del usuario"] --> R["Redirigir pregunta<br/>MODELO SYSTEM 1: Strands Decider 2B (local)<br/>(alternativa para comparar: router LLM, --router llm)"]
 
     R -- "weather" --> TW["Tool Clima<br/>extrae lugar + fecha y llama"]
     R -- "calendar" --> TC["Tool Calendario<br/>extrae fecha, lee el CSV simulado"]
@@ -40,6 +41,10 @@ flowchart LR
 
     L["LLM: Qwen2.5-1.5B-Instruct (local, HF)<br/>(pregunta + resultado -> respuesta final, solo en español)"] --> A["Respuesta final"]
 
+    M["Métricas por ejecución<br/>timings_ms + tokens (router, llm)"]
+    R -. "tiempo, tokens" .-> M
+    L -. "tiempo, tokens" .-> M
+
     classDef io fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
     classDef router fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f;
     classDef tool fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d;
@@ -48,12 +53,13 @@ flowchart LR
     class R router;
     class TW,TC,TT tool;
     class L llm;
+    class M io;
 ```
 
 ## 2. Componentes (YAML)
 
 ```yaml
-pipeline: system1_router_v9
+pipeline: system1_router_v10
 language: es               # idioma de este documento y de todas las respuestas del agente
 answer_language: es        # el agente responde solo en español, sea cual sea el idioma de la pregunta
 question_languages: [es, en]
@@ -115,6 +121,21 @@ nodes:
     multi_label: false            # EN PAUSA: revisar cuando el resto esté afinado
     failure_policy: ver "router_failures" abajo
     fake_router: FakeRouter (palabras clave en inglés y en español, sin acentos) para tests y demos sin servidor
+    selection: --router {decider,fake,llm} en la CLI, la web y el benchmark (por defecto decider; --fake-router = --router fake)
+    tokens: los del objeto "usage" de la respuesta (verificado en strands_decider/schema.py 0.3.0: SystemOneResponse.usage {input_tokens, output_tokens}); si falta, se estiman con el tokenizer del decider (S1_DECIDER_TOKENIZER_ID) sobre pregunta + instructions + criteria, con 0 de salida y estimated=true
+    no_warmup_note: en CPU el calentamiento del servidor tarda más de 5 minutos; con --no-warmup arranca enseguida y el benchmark hace su propio calentamiento
+
+  - id: llm_router
+    label: "Router LLM (solo para comparar)"
+    type: llm_router              # la alternativa habitual a un modelo System 1; no forma parte del flujo por defecto
+    model: el mismo Qwen/Qwen2.5-1.5B-Instruct que el LLM final (se carga una sola vez)
+    code: src/system1_router/llm_router.py (LLMRouter)
+    prompt: las mismas instructions y criteria que el decider, en inglés; "responde solo con el nombre de una opción"
+    max_new_tokens: 10            # S1_ROUTER_LLM_MAX_NEW_TOKENS; se aplica por llamada con pipeline_kwargs
+    parsing: minúsculas y sin acentos; primera etiqueta de ruta encontrada ("not applicable" y "to-do" también valen)
+    on_unparseable: RouterError -> ROUTER_ERROR_MESSAGE (fail closed, sin reintento: la decodificación es determinista)
+    probabilities: one-hot sobre la ruta elegida; confidence siempre 1.0 (sintética), así que el umbral no la filtra
+    tokens: contados exactamente con el tokenizer del modelo y su plantilla de chat
 
   - id: weather_tool
     label: "Tool Clima"
@@ -181,6 +202,26 @@ nodes:
       - resultado de la herramienta (datos, o un objeto de error creado por el try/except de la herramienta), como JSON sin escapar los acentos
     role: responder a la pregunta original, siempre y solo en español, usando el resultado de la herramienta; si el resultado es un error, explicarlo al usuario con palabras sencillas
 
+  - id: metrics
+    label: "Métricas (no forma parte del flujo)"
+    type: metrics
+    record_fields:
+      router_name: strands_decider | llm | fake
+      timings_ms: "{router, tool, llm, total}; solo las etapas que se ejecutaron; total = suma de las etapas (las pausas de la web no cuentan); llm incluye la carga del modelo la primera vez"
+      tokens: "{router, llm}: {input_tokens, output_tokens, estimated} o null si no se pueden contar"
+    why_count_ourselves: ChatHuggingFace con un pipeline local no rellena usage_metadata
+
+  - id: bench
+    label: "Benchmark (no forma parte del flujo)"
+    type: tool_cli
+    command: uv run system1-router-bench --routers decider,llm [--warmup 1] [--full] [--json]
+    questions: src/system1_router/data/bench_questions.csv (24 preguntas etiquetadas, 6 por ruta, en español y en inglés)
+    modes:
+      router_only: por defecto; mide solo la etapa del router (el LLM final es igual con los dos routers)
+      full: el pipeline entero, con el LLM final
+    reports: n, acierto, errores, latencia media/p50/p95, tokens medios de entrada/salida, y el ahorro frente a "llm" por pregunta y por 1000 preguntas
+    warmup: las primeras preguntas se ejecutan sin contarlas (ver first_request_note)
+
   - id: final_answer
     label: "Respuesta final"
     type: output
@@ -188,10 +229,11 @@ nodes:
   - id: demo_ui
     label: "Interfaz de demo (no forma parte del flujo)"
     type: ui
-    command: uv run system1-router-web [--fake-router]   # http://127.0.0.1:8080
+    command: uv run system1-router-web [--router decider|fake|llm]   # http://127.0.0.1:8080
     code: src/system1_router/web.py (FastAPI) + web_static/index.html (HTML/JS sin dependencias ni CDN)
     steps: pipeline.iter_steps genera un Step por etapa (router, tool | constant, llm); cada etapa solo se ejecuta al pulsar «Siguiente»
     layout: chat a la izquierda; a la derecha este mismo diagrama, con los colores de v8, y los datos de la etapa activa (probabilidades, resultado de la herramienta o texto constante)
+    metrics: cada etapa muestra su tiempo y sus tokens; el nodo del router se rotula según router_name (GET /api/info)
 
 edges:
   - {from: user_question, to: router}
@@ -245,10 +287,14 @@ decisions_log:
   - El agente responde siempre y solo en español (aprobado).
   - Los comentarios y los identificadores del código siguen en inglés; esta especificación está en español (aprobado; sustituye a "la especificación y el diagrama están totalmente en inglés" de v4).
   - La demo usa una interfaz web local con pausas entre etapas; el pipeline se expone como generador de pasos para que la interfaz y la CLI compartan el mismo código; FastAPI + HTML estático (aprobado).
+  - Para medir el ahorro del decider se añade un router LLM de comparación que usa el mismo Qwen2.5-1.5B (aprobado).
+  - Los tokens del decider se toman del "usage" de su respuesta; si falta, se estiman con su propio tokenizer (solo los archivos del tokenizer) y la salida cuenta como 0 (aprobado).
+  - El tiempo total de una ejecución es la suma de las etapas, no el tiempo de reloj (aprobado).
 
 open_questions:
   - Crear un pequeño conjunto de preguntas etiquetadas para ajustar el umbral de confianza y la redacción de los criterios.
   - Cómo se cruza la fecha extraída con las filas del CSV (v1 implementa una coincidencia exacta de día).
-  - Ejecutar el router real de principio a fin (instalar + servir con uv) y comprobar el enrutado con preguntas reales; v1 solo se ha probado con un router falso y un servidor HTTP simulado.
+  - Primera ejecución real del decider (v10, CPU, 24 preguntas, solo router, sin contar el calentamiento): decider 100 % de acierto, 1,9 s por pregunta, ~113 tokens de entrada y 1 de salida según su "usage"; router LLM 83 % de acierto (1 salida sin etiqueta), 5,0 s, ~113 de entrada y 1,3 de salida. El ahorro está en la latencia (2,6x) y en el acierto, no en los tokens. Falta probar el pipeline completo con el decider real (--full).
+  - La confianza del router LLM es sintética (siempre 1.0), así que el umbral no lo filtra; para compararlos en igualdad de condiciones habría que leer las logprobs de cada etiqueta.
   - Si las instructions y los criteria del router deben pasar al español ahora que las preguntas llegan sobre todo en español. Se han dejado en inglés hasta poder medirlo con el router real.
 ```

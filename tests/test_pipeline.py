@@ -249,3 +249,67 @@ def test_iter_steps_is_lazy():
     steps = iter_steps("Which tasks are pending?", FixedRouter("todo"), ExplodingLLM(), TODAY)
     assert next(steps).stage == "router"
     assert next(steps).stage == "tool"  # the LLM would explode only on the next step
+
+
+# --- Time and token measurement ----------------------------------------------
+
+
+def test_tool_path_records_timings_and_tokens():
+    rec = run("Which tasks are pending?", FixedRouter("todo"), fake_llm(), today=TODAY).record
+    assert set(rec.timings_ms) == {"router", "tool", "llm", "total"}
+    assert all(v >= 0 for v in rec.timings_ms.values())
+    assert rec.timings_ms["total"] == pytest.approx(
+        rec.timings_ms["router"] + rec.timings_ms["tool"] + rec.timings_ms["llm"], abs=0.05
+    )
+    assert rec.tokens == {"router": None, "llm": None}  # fakes can't count tokens
+    assert rec.router_name == "FixedRouter"
+
+
+def test_llm_tokens_counted_with_tokenizer():
+    from fakes import TokenizedFakeLLM
+
+    rec = run("Which tasks are pending?", FixedRouter("todo"), TokenizedFakeLLM(responses=["a b c"]),
+              today=TODAY).record
+    assert rec.tokens["llm"]["output_tokens"] == 3
+    assert rec.tokens["llm"]["input_tokens"] > 0
+
+
+@pytest.mark.parametrize(
+    "router", [FixedRouter("not_applicable"), FixedRouter("weather", confidence=0.1), FailingRouter()]
+)
+def test_constant_paths_time_only_the_router(router):
+    rec = run("q", router, ExplodingLLM(), threshold=0.3).record
+    assert set(rec.timings_ms) == {"router", "total"}
+    assert "llm" not in rec.tokens
+
+
+_ROUTE_BODY = {"answers": {"route": {
+    "type": "choice", "choice": "todo",
+    "probabilities": {"weather": 0, "calendar": 0, "todo": 1.0, "not_applicable": 0},
+    "confidence": 1.0,
+}}}
+
+
+def test_strands_router_estimates_tokens_with_counter():
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=_ROUTE_BODY)))
+    seen = []
+    router = StrandsDeciderRouter(
+        base_url="http://test", client=client, token_counter=lambda text: seen.append(text) or 42
+    )
+    usage = router("my tasks?").usage
+    assert (usage.input_tokens, usage.output_tokens, usage.estimated) == (42, 0, True)
+    assert seen[0].startswith("my tasks?") and "not_applicable:" in seen[0]
+    assert router.name == "strands_decider"
+
+
+def test_strands_router_prefers_server_usage():
+    body = _ROUTE_BODY | {"usage": {"input_tokens": 90, "output_tokens": 1}}
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body)))
+    router = StrandsDeciderRouter(base_url="http://test", client=client, token_counter=lambda t: 1)
+    usage = router("q").usage
+    assert (usage.input_tokens, usage.output_tokens, usage.estimated) == (90, 1, False)
+
+
+def test_strands_router_without_tokenizer_has_no_usage():
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=_ROUTE_BODY)))
+    assert StrandsDeciderRouter(base_url="http://test", client=client)("q").usage is None

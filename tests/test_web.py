@@ -45,3 +45,11 @@ def test_unknown_run_and_empty_question():
     c = client()
     assert c.post("/api/runs/nope/next").status_code == 404
     assert c.post("/api/runs", json={"question": ""}).status_code == 422
+
+
+def test_info_names_the_router_and_steps_carry_stats():
+    c = client()
+    assert c.get("/api/info").json() == {"router_name": "fake"}
+    step = c.post("/api/runs", json={"question": "Cuéntame un chiste"}).json()["step"]
+    assert step["record"]["router_name"] == "fake"
+    assert "router" in step["record"]["timings_ms"]
