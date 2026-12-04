@@ -19,6 +19,8 @@ DECIDER_TOKENIZER_ID = os.environ.get(
 )
 
 # LLM router (the baseline the decider is compared with): same model as the final LLM.
+# Second LLM baseline: the base model the decider is fine-tuned from (Qwen3.5-2B), not the final LLM.
+ROUTER_LLM_QWEN35_MODEL_ID = os.environ.get("S1_ROUTER_LLM_QWEN35_MODEL_ID", "Qwen/Qwen3.5-2B-Base")
 ROUTER_LLM_MAX_NEW_TOKENS = int(os.environ.get("S1_ROUTER_LLM_MAX_NEW_TOKENS", "10"))
 
 # PLACEHOLDER: tune on a labelled question set (30-50 per route) before trusting it.

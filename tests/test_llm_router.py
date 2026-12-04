@@ -64,3 +64,11 @@ def test_unparseable_output_fails_closed_in_pipeline():
     assert result.answer == config.ROUTER_ERROR_MESSAGE
     assert result.record.reason == "error"
     assert result.record.router_name == "llm"
+
+
+def test_second_baseline_has_its_own_name_and_model_id():
+    from system1_router.router import make_router
+
+    r = make_router("llm-qwen3.5")
+    assert r.name == "llm-qwen3.5" and r.model_id == config.ROUTER_LLM_QWEN35_MODEL_ID
+    assert make_router("llm").model_id == config.LLM_MODEL_ID

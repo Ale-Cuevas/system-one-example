@@ -179,15 +179,15 @@ def format_report(summaries: list[Summary], full: bool) -> str:
             f"{s.p95_ms:>10.1f}{_fmt(s.mean_input_tokens, s.tokens_estimated):>9}"
             f"{_fmt(s.mean_output_tokens, s.tokens_estimated):>9}"
         )
-    by_name = {s.router: s for s in summaries}
-    if "llm" in by_name:
+    baselines = [b for b in summaries if b.router.startswith("llm")]
+    for b in baselines:
         for s in summaries:
-            if s.router == "llm":
+            if s is b or s.router.startswith("llm"):
                 continue
-            sv = savings(by_name["llm"], s)
+            sv = savings(b, s)
             lines += [
                 "",
-                f"Savings of {s.router!r} vs 'llm', per question:",
+                f"Savings of {s.router!r} vs {b.router!r}, per question:",
                 f"  time: {sv['ms_saved_per_question']:.1f} ms"
                 + (f" ({_ratio(sv['speedup'])} faster)" if sv["speedup"] else ""),
                 f"  input tokens: {_fmt(sv['input_tokens_saved_per_question'], s.tokens_estimated)}"
@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--routers", default="decider,llm",
-        help=f"comma-separated, from {', '.join(ROUTER_KINDS)} (default decider,llm)",
+        help=f"comma-separated, from {', '.join(ROUTER_KINDS)} (default decider,llm; add llm-qwen3.5 for the same-base baseline)",
     )
     parser.add_argument("--questions", type=Path, default=QUESTIONS_CSV, help="CSV: question,expected_route")
     parser.add_argument("--warmup", type=int, default=1, help="questions run first and not counted (default 1)")
@@ -228,9 +228,11 @@ def main(argv: list[str] | None = None) -> int:
             "threshold": config.CONFIDENCE_THRESHOLD,
             "summaries": [asdict(s) | {"accuracy": s.accuracy} for s in summaries],
         }
-        if "llm" in kinds:
-            llm_s = next(s for s in summaries if s.router == "llm")
-            out["savings_vs_llm"] = {s.router: savings(llm_s, s) for s in summaries if s.router != "llm"}
+        out["savings"] = {
+            f"{s.router}_vs_{b.router}": savings(b, s)
+            for b in summaries if b.router.startswith("llm")
+            for s in summaries if not s.router.startswith("llm")
+        }
         json.dump(out, sys.stdout, indent=2, ensure_ascii=False)
         print()
     else:

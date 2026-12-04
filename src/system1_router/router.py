@@ -208,8 +208,8 @@ class FakeRouter:
         return RouterResponse(choice=choice, probabilities=probs, confidence=round(confidence, 4))
 
 
-RouterKind = Literal["decider", "fake", "llm"]
-ROUTER_KINDS: tuple[RouterKind, ...] = ("decider", "fake", "llm")
+RouterKind = Literal["decider", "fake", "llm", "llm-qwen3.5"]
+ROUTER_KINDS: tuple[RouterKind, ...] = ("decider", "fake", "llm", "llm-qwen3.5")
 
 
 def make_router(kind: RouterKind) -> Router:
@@ -222,6 +222,11 @@ def make_router(kind: RouterKind) -> Router:
         from system1_router.llm_router import LLMRouter
 
         return LLMRouter()
+    if kind == "llm-qwen3.5":
+        # Same base model the decider is fine-tuned from, so the speed comparison is like for like.
+        from system1_router.llm_router import LLMRouter
+
+        return LLMRouter(model_id=config.ROUTER_LLM_QWEN35_MODEL_ID, name="llm-qwen3.5")
     raise ValueError(f"unknown router {kind!r}")
 
 

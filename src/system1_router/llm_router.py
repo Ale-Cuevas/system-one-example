@@ -46,20 +46,29 @@ def parse_label(text: str) -> Route | None:
 class LLMRouter:
     """Route with a prompted chat model. Same `Router` interface as the decider client."""
 
-    name = "llm"
-
     def __init__(
         self,
         llm: BaseChatModel | None = None,
         max_new_tokens: int = config.ROUTER_LLM_MAX_NEW_TOKENS,
+        model_id: str = config.LLM_MODEL_ID,
+        name: str = "llm",
     ) -> None:
         self._llm = llm
+        self.model_id = model_id
+        self.name = name
         self.max_new_tokens = max_new_tokens
 
     @property
     def llm(self) -> BaseChatModel:
         if self._llm is None:
-            self._llm = load_local_llm()  # loaded on the first question, shared with the final LLM
+            # Loaded on the first question. The default model is shared with the final LLM (cached).
+            # lru_cache keys differ for load_local_llm() and load_local_llm(default id): keep the default call
+            # bare so the router and the final LLM share one loaded model.
+            self._llm = (
+                load_local_llm()
+                if self.model_id == config.LLM_MODEL_ID
+                else load_local_llm(self.model_id)
+            )
         return self._llm
 
     def __call__(self, question: str) -> RouterResponse:

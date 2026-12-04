@@ -52,3 +52,15 @@ def test_bench_full_pipeline():
     llm = FakeListChatModel(responses=["respuesta"])
     (s,) = bench({"fake": FakeRouter()}, questions, warmup=0, full=True, llm=llm)
     assert s.correct == 1 and s.mean_ms > 0
+
+
+def test_report_compares_against_every_llm_baseline():
+    questions = [("Which tasks are pending?", "todo")]
+    routers = {
+        "fake": FakeRouter(),
+        "llm": LLMRouter(TokenizedFakeLLM(responses=["todo"])),
+        "llm-qwen3.5": LLMRouter(TokenizedFakeLLM(responses=["todo"]), name="llm-qwen3.5"),
+    }
+    report = format_report(bench(routers, questions, warmup=0), full=False)
+    assert "Savings of 'fake' vs 'llm'" in report
+    assert "Savings of 'fake' vs 'llm-qwen3.5'" in report
