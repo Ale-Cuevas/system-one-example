@@ -21,9 +21,21 @@ uv run system1-router --router llm -v "¿Lloverá en Madrid mañana?"
 
 # Benchmark: tiempo, tokens y acierto por router con 24 preguntas etiquetadas
 uv run system1-router-bench --routers decider,llm          # solo la etapa del router
+uv run system1-router-bench --routers decider,llm,llm-qwen3.5   # añade el baseline con la misma base que el decider (Qwen3.5-2B)
 uv run system1-router-bench --routers decider,llm --full   # pipeline completo
 ```
 
 Con `-v`, la CLI muestra el registro completo y una línea con el tiempo y los tokens de cada etapa. Los tokens del LLM se cuentan con su tokenizer; los del decider vienen en el campo `usage` de su respuesta (si faltara, se estiman con su tokenizer y se marcan con `~`).
 
-Sin `--fake-router` se usa el servidor de Strands Decider en `http://127.0.0.1:8000` (ver CLAUDE.md para instalarlo y arrancarlo). La primera respuesta con LLM descarga unos 3 GB; después tarda unos 20-25 s en CPU.
+## Servidor del decider
+
+Sin `--fake-router` se usa el servidor de Strands Decider en `http://127.0.0.1:8000`. Se instala una vez (torch solo CPU) y se deja corriendo en otra terminal:
+
+```bash
+# install
+uv tool install strands-decider --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+# start server
+strands-decider serve StrandsAgents/strands-decider-2B-hobson-v19 --device cpu --port 8000 --no-warmup
+```
+
+En CPU el calentamiento del servidor tarda más de 5 minutos; `--no-warmup` lo arranca al instante (el bench hace su propia llamada de calentamiento). Más detalles en CLAUDE.md. La primera respuesta con LLM descarga unos 3 GB; después tarda unos 20-25 s en CPU.
