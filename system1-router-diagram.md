@@ -1,4 +1,4 @@
-# System 1 Router: especificación del diagrama (v10)
+# System 1 Router: especificación del diagrama (v11)
 
 Origen: diagrama dibujado a mano por Alejandro (etiquetas originales en español; traducidas al inglés en v4 y de vuelta al español en v7, ver `label_to_id`).
 Propósito: presentación breve sobre cómo usar un modelo System 1 para enrutar herramientas. Modelo mostrado: **Strands Decider 2B**, ejecutado en local.
@@ -16,12 +16,13 @@ Registro de cambios
 - v8: colores en el diagrama Mermaid: la pregunta del usuario y la respuesta final en azul, el modelo System 1 en ámbar, las herramientas en verde; el LLM en rojo (fondo rojo claro y borde rojo). Sin cambios de comportamiento.
 - v9: interfaz web local para la demo (`uv run system1-router-web`): chat a la izquierda y el diagrama del agente a la derecha, que se ilumina etapa por etapa (router → herramienta o constante → LLM) y se pausa entre etapas hasta pulsar «Siguiente». El pipeline se expone como generador de pasos (`iter_steps`); `run()` lo consume entero. Sin cambios en el enrutado.
 - v10: medición de tiempo y de tokens, y un router LLM para comparar. Cada ejecución registra `router_name`, `timings_ms` (router, tool, llm y total = suma de las etapas) y `tokens` (router y llm). El router se elige con `--router {decider,fake,llm}`: `llm` le pide al mismo Qwen2.5-1.5B que nombre la ruta, con las mismas instructions y criteria que el decider. Los tokens del LLM se cuentan con su tokenizer; los del decider salen del campo `usage` de su respuesta (strands-decider 0.3.0 lo devuelve) y, si falta, se estiman con su tokenizer (0 de salida). Nuevo comando `uv run system1-router-bench` con un conjunto de 24 preguntas etiquetadas.
+- v11: segundo router LLM de comparación, `llm-qwen3.5`: el mismo Qwen/Qwen3.5-2B-Base del que parte el decider (hobson-v19 es un LoRA r=16 más una cabeza de selección sobre esa base), con el mismo prompt, para que la comparación de velocidad sea justa (misma arquitectura y tamaño). `--router {decider,fake,llm,llm-qwen3.5}`; `S1_ROUTER_LLM_QWEN35_MODEL_ID` cambia el modelo. El bench calcula el ahorro frente a cada router `llm*` (JSON: `savings` con claves `<router>_vs_<baseline>`, en lugar de `savings_vs_llm`). Primera ejecución real con el servidor del decider (solo router, 24 preguntas): ver `bench-results.md` y `open_questions`. Sin cambios en el flujo por defecto.
 
 ## 1. Flujo (Mermaid)
 
 ```mermaid
 flowchart LR
-    U["Pregunta del usuario"] --> R["Redirigir pregunta<br/>MODELO SYSTEM 1: Strands Decider 2B (local)<br/>(alternativa para comparar: router LLM, --router llm)"]
+    U["Pregunta del usuario"] --> R["Redirigir pregunta<br/>MODELO SYSTEM 1: Strands Decider 2B (local)<br/>(alternativas para comparar: router LLM, --router llm o llm-qwen3.5)"]
 
     R -- "weather" --> TW["Tool Clima<br/>extrae lugar + fecha y llama"]
     R -- "calendar" --> TC["Tool Calendario<br/>extrae fecha, lee el CSV simulado"]
@@ -95,10 +96,11 @@ nodes:
     label: "Redirigir pregunta"
     type: system1_router          # clasificación rápida en un solo paso; no genera texto, devuelve probabilidades
     model: Strands Decider 2B     # pesos abiertos (Apache 2.0), se ejecuta en local; checkpoints vistos: hobson-v19, hobson-v21
+    base_model: Qwen/Qwen3.5-2B-Base con LoRA (r=16) y cabeza de selección "pointer" (verificado en hobson_config.json de hobson-v19); arquitectura híbrida con 18 de 24 capas de atención lineal
     deployment:
       host: PC local de 32 GB, basta con CPU (GPU opcional)
       install_command: "uv tool install strands-decider --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match"   # torch solo CPU
-      serve_command: "strands-decider serve StrandsAgents/strands-decider-2B-hobson-v19 --device cpu --port 8000"
+      serve_command: "strands-decider serve StrandsAgents/strands-decider-2B-hobson-v19 --device cpu --port 8000 --no-warmup"
       checkpoint_note: el checkpoint de referencia actual del README es strands-decider-2B-qwen3.5-v1-2610; v19 sigue publicado
       local_api: http://127.0.0.1:8000/v1/systemone   # comprobación de salud: GET /health
       context_limit: ~4K tokens
@@ -121,7 +123,7 @@ nodes:
     multi_label: false            # EN PAUSA: revisar cuando el resto esté afinado
     failure_policy: ver "router_failures" abajo
     fake_router: FakeRouter (palabras clave en inglés y en español, sin acentos) para tests y demos sin servidor
-    selection: --router {decider,fake,llm} en la CLI, la web y el benchmark (por defecto decider; --fake-router = --router fake)
+    selection: --router {decider,fake,llm,llm-qwen3.5} en la CLI, la web y el benchmark (por defecto decider; --fake-router = --router fake)
     tokens: los del objeto "usage" de la respuesta (verificado en strands_decider/schema.py 0.3.0: SystemOneResponse.usage {input_tokens, output_tokens}); si falta, se estiman con el tokenizer del decider (S1_DECIDER_TOKENIZER_ID) sobre pregunta + instructions + criteria, con 0 de salida y estimated=true
     no_warmup_note: en CPU el calentamiento del servidor tarda más de 5 minutos; con --no-warmup arranca enseguida y el benchmark hace su propio calentamiento
 
@@ -136,6 +138,15 @@ nodes:
     on_unparseable: RouterError -> ROUTER_ERROR_MESSAGE (fail closed, sin reintento: la decodificación es determinista)
     probabilities: one-hot sobre la ruta elegida; confidence siempre 1.0 (sintética), así que el umbral no la filtra
     tokens: contados exactamente con el tokenizer del modelo y su plantilla de chat
+
+  - id: llm_router_qwen35
+    label: "Router LLM Qwen3.5 (solo para comparar)"
+    type: llm_router              # misma clase LLMRouter, con otro modelo y name="llm-qwen3.5"
+    model: Qwen/Qwen3.5-2B-Base   # la base del decider, sin ajustar y sin tuning de instrucciones; S1_ROUTER_LLM_QWEN35_MODEL_ID
+    code: src/system1_router/llm_router.py (LLMRouter(model_id=..., name="llm-qwen3.5")), make_router("llm-qwen3.5")
+    why: comparar velocidad con la misma arquitectura y tamaño que el decider; el router "llm" (Qwen2.5-1.5B) es más pequeño y de otra arquitectura
+    caveat: transformers usa la versión lenta de referencia para la atención lineal (faltan flash-linear-attention y causal_conv1d, solo GPU); el servidor del decider tiene el mismo entorno (torch 2.15.0+cpu, transformers 5.22.2), así que afecta igual a los dos
+    other: igual que llm_router (prompt, max_new_tokens, parsing, fail closed, confidence sintética)
 
   - id: weather_tool
     label: "Tool Clima"
@@ -214,12 +225,12 @@ nodes:
   - id: bench
     label: "Benchmark (no forma parte del flujo)"
     type: tool_cli
-    command: uv run system1-router-bench --routers decider,llm [--warmup 1] [--full] [--json]
+    command: uv run system1-router-bench --routers decider,llm,llm-qwen3.5 [--warmup 1] [--full] [--json]
     questions: src/system1_router/data/bench_questions.csv (24 preguntas etiquetadas, 6 por ruta, en español y en inglés)
     modes:
       router_only: por defecto; mide solo la etapa del router (el LLM final es igual con los dos routers)
       full: el pipeline entero, con el LLM final
-    reports: n, acierto, errores, latencia media/p50/p95, tokens medios de entrada/salida, y el ahorro frente a "llm" por pregunta y por 1000 preguntas
+    reports: n, acierto, errores, latencia media/p50/p95, tokens medios de entrada/salida, y el ahorro de cada router no LLM frente a cada router "llm*" por pregunta y por 1000 preguntas
     warmup: las primeras preguntas se ejecutan sin contarlas (ver first_request_note)
 
   - id: final_answer
@@ -229,7 +240,7 @@ nodes:
   - id: demo_ui
     label: "Interfaz de demo (no forma parte del flujo)"
     type: ui
-    command: uv run system1-router-web [--router decider|fake|llm]   # http://127.0.0.1:8080
+    command: uv run system1-router-web [--router decider|fake|llm|llm-qwen3.5]   # http://127.0.0.1:8080
     code: src/system1_router/web.py (FastAPI) + web_static/index.html (HTML/JS sin dependencias ni CDN)
     steps: pipeline.iter_steps genera un Step por etapa (router, tool | constant, llm); cada etapa solo se ejecuta al pulsar «Siguiente»
     layout: chat a la izquierda; a la derecha este mismo diagrama, con los colores de v8, y los datos de la etapa activa (probabilidades, resultado de la herramienta o texto constante)
@@ -288,13 +299,14 @@ decisions_log:
   - Los comentarios y los identificadores del código siguen en inglés; esta especificación está en español (aprobado; sustituye a "la especificación y el diagrama están totalmente en inglés" de v4).
   - La demo usa una interfaz web local con pausas entre etapas; el pipeline se expone como generador de pasos para que la interfaz y la CLI compartan el mismo código; FastAPI + HTML estático (aprobado).
   - Para medir el ahorro del decider se añade un router LLM de comparación que usa el mismo Qwen2.5-1.5B (aprobado).
+  - Se añade un segundo router LLM de comparación con Qwen3.5-2B-Base, la base del decider, para una comparación de velocidad justa (aprobado).
   - Los tokens del decider se toman del "usage" de su respuesta; si falta, se estiman con su propio tokenizer (solo los archivos del tokenizer) y la salida cuenta como 0 (aprobado).
   - El tiempo total de una ejecución es la suma de las etapas, no el tiempo de reloj (aprobado).
 
 open_questions:
   - Crear un pequeño conjunto de preguntas etiquetadas para ajustar el umbral de confianza y la redacción de los criterios.
   - Cómo se cruza la fecha extraída con las filas del CSV (v1 implementa una coincidencia exacta de día).
-  - Primera ejecución real del decider (v10, CPU, 24 preguntas, solo router, sin contar el calentamiento): decider 100 % de acierto, 1,9 s por pregunta, ~113 tokens de entrada y 1 de salida según su "usage"; router LLM 83 % de acierto (1 salida sin etiqueta), 5,0 s, ~113 de entrada y 1,3 de salida. El ahorro está en la latencia (2,6x) y en el acierto, no en los tokens. Falta probar el pipeline completo con el decider real (--full).
+  - Ejecución real con el servidor del decider (v11, CPU, 24 preguntas, solo router, sin contar el calentamiento): decider 24/24, 1,87 s, ~113 tokens de entrada y 1 de salida según su "usage"; router LLM Qwen2.5-1.5B 20/24 (1 salida sin etiqueta), 5,02 s, 2,7x más lento que el decider; router LLM Qwen3.5-2B-Base 21/24, 10,80 s, 5,8x más lento (la comparación justa, misma base). El ahorro está en la latencia y en el acierto, no en los tokens. Una sola ejecución y diferencias de acierto de 3 o 4 preguntas: repetir con más preguntas. Falta probar el pipeline completo con el decider real (--full).
   - La confianza del router LLM es sintética (siempre 1.0), así que el umbral no lo filtra; para compararlos en igualdad de condiciones habría que leer las logprobs de cada etiqueta.
   - Si las instructions y los criteria del router deben pasar al español ahora que las preguntas llegan sobre todo en español. Se han dejado en inglés hasta poder medirlo con el router real.
 ```

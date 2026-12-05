@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-This repo is a small demo of tool routing with a "System 1" model. A local Strands Decider 2B classifies each question into one of four routes. A LangChain tool fetches data for that route, and a local Hugging Face LLM (Qwen2.5-1.5B-Instruct) writes the answer. The design spec is [system1-router-diagram.md](system1-router-diagram.md) (currently v10), and the code in `src/system1_router/` follows it.
+This repo is a small demo of tool routing with a "System 1" model. A local Strands Decider 2B classifies each question into one of four routes. A LangChain tool fetches data for that route, and a local Hugging Face LLM (Qwen2.5-1.5B-Instruct) writes the answer. The design spec is [system1-router-diagram.md](system1-router-diagram.md) (currently v11), and the code in `src/system1_router/` follows it.
 
 ## Language
 
@@ -34,7 +34,7 @@ uv run system1-router-bench --routers decider,llm [--full] [--json]     # time/t
 
 - The first LLM run downloads about 3 GB into the HF cache. After that, an answer takes about 25 s on CPU.
 - `-v` prints the routing record and a one-line time/tokens summary to stderr.
-- `--router {decider,fake,llm}` picks the router in the CLI, the web app and the bench; `--fake-router` = `--router fake`.
+- `--router {decider,fake,llm,llm-qwen3.5}` picks the router in the CLI, the web app and the bench; `--fake-router` = `--router fake`. `llm-qwen3.5` is an LLM router on `Qwen/Qwen3.5-2B-Base`, the decider's own base, for a like-for-like speed comparison (`S1_ROUTER_LLM_QWEN35_MODEL_ID`).
 
 Run the router server (install it once, with CPU-only torch):
 
