@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelos de decisión (System One)</title>
+<meta name="claude:search" content="Presentación en español sobre los modelos de decisión o modelos System One: qué son, cómo se comparan con un LLM y con un embedding más clasificador, cuándo conviene cada uno, un ejemplo interactivo de enrutado de herramientas y una tabla de opciones con parámetros, precio y enlaces. Diapositivas en azul petróleo y coral suave, con recuadros redondeados, que se pasan con las flechas.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#101a1f);--ink:light-dark(#1b2b33,#edf3f6);--mut:light-dark(#52656e,#a9bac2);
+--con:light-dark(#e6edf0,#24343c);--line:light-dark(#c3d1d7,#40545e);--emb:light-dark(#b4c2c8,#8fa1a9);
+--t:light-dark(#166d8a,#1c7896);--tint:light-dark(#e8f2f6,#16303b);--edge:light-dark(#166d8a,#62b4cf);--r:.9rem;--c:#d9b5a8;--soft:light-dark(#f4f6f7,#19262d);--ctint:light-dark(#f8f2ef,#302723);--cedge:light-dark(#b88f80,#dabaae);--v:#a79fd3;--vtint:light-dark(#f4f2fa,#272538);--vedge:light-dark(#9b92cb,#b9b1e2);--bad:light-dark(#1b2b33,#edf3f6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{font-size:clamp(15px,min(1.28vw,2.25vh),30px);height:100%}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:1rem/1.45 "Hanken Grotesk","Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:.2em}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#deck{display:flex;height:calc(100% - 3.4rem);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#deck::-webkit-scrollbar{display:none}
+section{flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding:2.6rem 4.5rem 1.6rem;display:flex;flex-direction:column;gap:1.4rem}
+section>*{flex-shrink:0}
+h1,h2{font-weight:600;letter-spacing:-.025em;line-height:1.06;margin:0;text-wrap:balance}
+h1{font-size:4rem}h2{font-size:2.5rem;max-width:26em}
+h3{font-size:1.25rem;line-height:1.2;margin:0;font-weight:600}
+p{margin:0;max-width:64ch}.lead{font-size:1.25rem;color:var(--mut)}
+.src{font-size:max(13px,.8rem);color:var(--mut);margin-top:auto;max-width:none}
+.fill{flex:1 0 auto;align-content:center}
+nav{height:3.4rem;display:flex;align-items:center;gap:.3rem;padding:0 1.2rem;border-top:1px solid var(--line);background:var(--bg)}
+nav .parts{display:flex;gap:.2rem;flex:1;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;text-decoration:none;padding:.5rem .8rem;color:var(--mut);font-size:max(13px,.85rem)}
+nav a.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--edge)}
+nav button,.btn{min-width:2.8rem;min-height:2.6rem;border:1px solid var(--line);background:none;cursor:pointer;padding:0 .8rem}
+nav button:hover,.btn:hover,.chip:hover{border-color:var(--ink)}
+#num{font-variant-numeric:tabular-nums;font-size:max(13px,.85rem);color:var(--mut);padding:0 .6rem;white-space:nowrap}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:3rem}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6rem}
+/* Color por enfoque: modelo de decisión azul, LLM coral, embedding gris */
+.bar{display:grid;grid-template-columns:var(--w,9em) 1fr 4.5em;gap:.8em;align-items:center;margin:.45rem 0}
+.bar i{display:block;height:1.5em;background:var(--con)}.bar b{display:block;height:100%;min-width:2px;transition:width .3s}
+
+.bar span:last-child{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.tabs{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{border:1px solid var(--line);background:var(--bg);padding:.45rem .85rem;min-height:2.6rem;cursor:pointer;text-align:left}
+.chip[aria-pressed=true]{background:var(--t);color:#fff;border-color:var(--t)}
+.steps{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.steps span{border:1.5px solid var(--ink);padding:.6rem .8rem;background:var(--bg)}
+.steps .hot{background:var(--t);color:#fff}.steps .hl{background:var(--c);color:#3a1d14}.steps .he{background:var(--emb);color:#111}
+.steps em{font-style:normal;color:var(--mut)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.62rem .9rem .62rem 0;border-top:1px solid var(--line)}
+thead th{border-top:0}th{font-weight:600}td small,th small{color:var(--mut);display:block;font-weight:400;font-size:max(13px,.82rem)}
+.grow{flex:1 0 auto;display:grid;align-content:center}
+.ctl{display:flex;flex-wrap:wrap;gap:.6rem 1.6rem;align-items:center}
+.ctl label{display:inline-flex;gap:.6rem;align-items:center;min-height:2.6rem}
+input[type=range]{accent-color:var(--edge);width:11rem;height:2.2rem}input[type=checkbox]{width:1.3rem;height:1.3rem;accent-color:var(--edge)}
+output{font-variant-numeric:tabular-nums;font-weight:600;min-width:3.2em}
+.scroll{overflow-x:auto}
+#dag{position:relative;display:grid;grid-template-columns:.85fr 1.25fr 1.15fr 1.25fr;column-gap:4.4rem;min-width:56rem;align-items:center;padding:.3rem}
+#dag svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dag path{fill:none;stroke:var(--line);stroke-width:1.5;opacity:.45}
+#dag path.lit{stroke:var(--edge);stroke-width:3;opacity:1;stroke-dasharray:9 6;animation:m .8s linear infinite}
+@keyframes m{to{stroke-dashoffset:-15}}
+.node{position:relative;border:1.5px solid var(--ink);background:var(--soft);padding:.6rem .8rem;transition:opacity .2s}
+.node.dim{opacity:.5}.node small{color:var(--mut);display:block;font-size:max(12.5px,.8rem);line-height:1.3}
+.node strong{font-weight:600}.br{display:grid;gap:.35rem}.br .node{padding:.3rem .7rem;min-height:3rem;line-height:1.25}
+#nR{border:2.5px solid var(--edge)}.node.err{border-color:var(--bad)}
+#nR .bar{grid-template-columns:7em 1fr 2.8em;gap:.5em;margin:.2rem 0;font-size:max(12.5px,.82rem)}#nR .bar i{height:.8em}
+#conf{position:relative;height:1.1em;background:var(--con);margin-top:.3rem}#conf b{display:block;height:100%;background:var(--edge);transition:width .3s}
+#conf u{position:absolute;top:-.3em;bottom:-.3em;width:3px;background:var(--bad)}
+#ans{white-space:pre-line;font-weight:400;display:block;line-height:1.35;margin-top:.3rem}
+#ejemplo{gap:.7rem;padding-bottom:.6rem}#opciones{gap:.9rem;padding-bottom:1rem}#pre .chip{padding:.3rem .7rem;min-height:2.3rem;font-size:max(13px,.9rem)}
+pre{margin:0;background:var(--con);padding:1rem;font-size:max(12.5px,.82rem);line-height:1.45;white-space:pre-wrap}
+.big{font-size:1.6rem;font-weight:600;line-height:1.2;max-width:none}
+.code{display:grid;gap:1rem;align-content:start}
+@media(max-width:860px){
+html{height:auto;scroll-padding-top:0}body{height:auto;padding-bottom:3.6rem}
+#deck{display:block;height:auto;overflow:visible}section{height:auto;padding:2.2rem 18px;overflow:visible;border-bottom:1px solid var(--line)}
+h1{font-size:2.7rem}h2{font-size:1.8rem}.g2,.g3{grid-template-columns:minmax(0,1fr);gap:1.6rem}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;padding:0 .4rem}#num{display:none}
+.stack thead{display:none}.stack tr{display:grid;padding:12px 0;border-top:1px solid var(--line)}.stack th,.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l) ": ";color:var(--mut)}.stack td small{display:inline;margin-left:.4em}
+}
+.s1{background:var(--t)}.llm{background:var(--c)}.py{background:var(--v)}.em{background:var(--emb)}
+.box{border:1.5px solid var(--line);border-radius:var(--r);padding:1.3rem 1.5rem;background:var(--soft)}
+.box.on{background:var(--tint);border-color:var(--edge)}.box p{margin-top:.5rem}
+ul{margin:.6rem 0 0;padding:0;list-style:none}li{padding:.3rem 0 .3rem 1.1rem;position:relative}li::before{content:"";position:absolute;left:0;top:.95em;width:.45em;height:.45em;border-radius:50%;background:var(--edge)}
+.pipe{display:grid;grid-template-columns:11rem 1fr 17rem;gap:1.4rem;align-items:center}.box.pipe p{margin:0;color:var(--mut)}
+.chip,.btn,nav button{border-radius:.7rem}.node,pre{border-radius:var(--r)}.steps span,.br .node{border-radius:.7rem}
+.bar i,.bar b,#conf,#conf b{border-radius:.4rem}#race .bar{grid-template-columns:13em 1fr 5em}#race .bar i{height:1.7rem}#carrera{gap:1.1rem;padding-bottom:1rem}#carrera .box{padding:1rem 1.5rem}
+#res .bar{--w:8.5em}#res .bar i{background:var(--con)}#dag{width:100%}
+section{padding-top:0}
+h2{font-size:2.3rem;max-width:none;margin:0 -4.5rem;padding:1.5rem 4.5rem 1.6rem;background:var(--t);color:#fff}
+#portada,#cierre{background:var(--t);color:#fff}
+#portada{justify-content:center;gap:3rem;padding:3rem 4.5rem}
+#portada h1{font-size:6.6rem;letter-spacing:-.035em;line-height:1}#portada h1 span{display:block;color:#ecd3ca}
+#portada p{font-size:1.75rem;line-height:1.3;max-width:none;text-wrap:balance}
+#portada svg{width:38rem;max-width:100%}
+#portada .card{fill:#fff}#portada .ln{stroke:#166d8a;stroke-width:7;stroke-linecap:round;opacity:.45}
+#portada .ar{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#portada .dot{fill:#fff}#portada .ck{fill:none;stroke:#166d8a;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+#portada .tr{fill:#fff3}#portada .win{fill:#ecd3ca}#portada .lo{fill:#fff}
+#cierre .box{background:#eaeef0;color:#1b2b33;border-color:#eaeef0}#cierre .box p{font-size:1.15rem}#cierre .box h3{font-size:1.5rem;color:#166d8a}
+.box.no{background:var(--ctint);border-color:var(--cedge)}.no li::before{background:var(--cedge)}
+.call{background:var(--c);color:#3a1d14;border-radius:var(--r);padding:1rem 1.5rem}
+.leg{display:flex;flex-wrap:wrap;gap:.4rem 1.3rem;margin-left:auto;font-weight:600}.leg span{display:inline-flex;align-items:center;gap:.5rem}.leg i{width:1.1rem;height:1.1rem;border-radius:.35rem}
+#nR{background:var(--tint)}.node.ispy{background:var(--vtint);border-color:var(--vedge)}.node.isllm{background:var(--ctint);border-color:var(--cedge)}#nA{border-width:2.5px}.node.err{border-style:dashed}
+.fmt[aria-pressed=true]{background:var(--t);color:#fff;border-color:var(--t)}#como .btn{justify-self:start}
+.loop{position:relative;display:flex;align-items:center;gap:.6rem}.pipe:has(.loop){padding-bottom:3.7rem}
+.loop u{position:absolute;left:2.2rem;right:2.4rem;top:calc(100% + .15rem);height:1.15rem;border:2.5px solid var(--cedge);border-top:0;border-radius:0 0 .8rem .8rem;text-decoration:none}
+.loop u::before{content:"";position:absolute;left:-.55rem;top:-.1rem;border:.5rem solid transparent;border-top:0;border-bottom:.65rem solid var(--cedge)}
+.loop small{position:absolute;left:50%;top:calc(100% + 1.35rem);transform:translateX(-50%);white-space:nowrap;font-size:max(13px,.85rem);font-weight:600}
+#comparacion .call{font-size:1.38rem}#comparacion{gap:1.1rem}#cuando .box{padding:.9rem 1.3rem}#cuando .box p{margin-top:.25rem}
+.col{cursor:pointer;transition:opacity .2s;font:inherit;color:inherit;text-align:left}.act .col:not(.win){opacity:.5}.col.win{background:var(--tint);border-color:var(--edge);box-shadow:0 0 0 1.5px var(--edge)}
+#mx{border-collapse:separate;border-spacing:.4rem;table-layout:fixed;width:100%}#mx th,#mx td{padding:0;border:0}#mx th:first-child{width:25%}
+#mx button{width:100%;min-height:3.3rem;padding:.55rem .9rem;border:1.5px solid transparent;border-radius:.7rem;background:var(--soft);cursor:pointer;text-align:left;line-height:1.25}
+#mx th button{font-weight:600;background:var(--con)}#mx button:hover{border-color:var(--edge)}
+#mx .ok{font-weight:600}#mx .ok::before{content:"✓ ";color:var(--edge)}
+#mx .on{background:var(--tint);border-color:var(--edge)}#mx .hit{background:var(--t);border-color:var(--t);color:#fff}#mx .hit::before{color:#fff}
+#race .llm{background:#df9274}
+#opciones a{color:var(--edge)}#opciones th:first-child{border-right:1.5px solid var(--line)}#opciones th:nth-child(2),#opciones td:nth-child(2){padding-left:1.2rem}
+#ejemplo{--c:#e59d80;--ctint:light-dark(#fde8dd,#46291d);--cedge:light-dark(#df8f70,#f0a98d);--v:#9186cc;--vtint:light-dark(#ebe8f8,#2b2747);--vedge:light-dark(#8a7fc6,#b3a9e6)}
+#ejemplo .node{border-width:3px}#ejemplo .node.dim{opacity:.62}
+.def{font-size:1.9rem;line-height:1.25;font-weight:600;max-width:34em;text-wrap:balance;margin-top:.8rem}
+.txt{display:flex;align-items:baseline;gap:1.4rem;padding:.9rem 1.5rem}.box.txt p{margin:0;font-size:1.2rem}.sub{margin-top:.4rem}
+.outs .box{padding:1.1rem 1.3rem}.outs .bar{--w:6em;grid-template-columns:var(--w) 1fr 2.6em}.outs h3{margin-bottom:.7rem}
+.ty{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8rem}.ty .tag{margin:0}.ty code{color:var(--mut)}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem}.g4 .box{display:flex;flex-direction:column;padding:1.2rem 1.3rem;min-height:11.5rem}
+.tag{margin-top:auto;align-self:start;border-radius:.5rem;padding:.2rem .65rem;font-size:max(13px,.85rem);font-weight:600}
+.tag.n{background:var(--t);color:#fff}.tag.b{background:var(--c);color:#3a1d14}.tag.l{background:var(--v);color:#1f1a3a}
+.uses{margin-top:1rem}.uses ul{margin-top:.5rem;font-size:1.15rem}#cierre li::before{background:#166d8a}.uses .tag{display:inline-block;font-size:max(13px,.95rem)}
+#que-son h3{font-size:1.65rem}#que-son .box{padding:1.6rem 1.8rem}#que-son .box p,#que-son li{font-size:1.35rem;line-height:1.4}#que-son .g3,#que-son .g2{gap:1.4rem}
+#exp td{font-variant-numeric:tabular-nums}#exp tbody tr:first-child{color:var(--edge);font-weight:600}
+@media(max-width:860px){section{padding-top:0}.g4{grid-template-columns:minmax(0,1fr)}.g4 .box{min-height:0;gap:.5rem}.def{font-size:1.35rem}.txt{display:block}#opciones th:first-child{border-right:0}#opciones td:nth-child(2){padding-left:0}.pipe:has(.loop){padding-bottom:1.3rem}.loop{margin-bottom:2.6rem}#mx{min-width:40rem}h2{font-size:1.7rem;margin:0 -18px;padding:1.3rem 18px}#portada{padding:4rem 18px;gap:2.4rem}#portada h1{font-size:3.2rem}#portada p{font-size:1.3rem}.leg{margin-left:0}.pipe{grid-template-columns:minmax(0,1fr);gap:.7rem}#race .bar{grid-template-columns:1fr 8.5em}#race .bar i{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="deck">
+
+<section id="portada" data-p="0">
+ <h1>Modelos de decisión <span>(System One)</span></h1>
+ <svg viewBox="0 0 560 120" role="img" aria-label="Un texto y sus opciones entran al modelo, que devuelve una probabilidad por opción">
+  <rect class="card" x="2" y="12" width="130" height="96" rx="14"/><path class="ln" d="M22 38h90M22 60h90M22 82h54"/>
+  <path class="ar" d="M146 60h62m-10-9 10 9-10 9"/>
+  <circle class="dot" cx="266" cy="60" r="44"/><path class="ck" d="m247 61 13 13 26-28"/>
+  <path class="ar" d="M324 60h62m-10-9 10 9-10 9"/>
+  <g class="tr"><rect x="402" y="16" width="156" height="22" rx="11"/><rect x="402" y="49" width="156" height="22" rx="11"/><rect x="402" y="82" width="156" height="22" rx="11"/></g>
+  <rect class="win" x="402" y="16" width="134" height="22" rx="11"/><g class="lo"><rect x="402" y="49" width="30" height="22" rx="11"/><rect x="402" y="82" width="24" height="22" rx="11"/></g>
+ </svg>
+</section>
+
+<section id="definicion" data-p="1">
+ <h2>¿Qué es un modelo de decisión?</h2>
+ <p class="def">Un modelo que lee un texto y elige una opción de una lista, con una probabilidad para cada una.</p>
+ <div class="box on txt"><h3>Texto</h3><p>«¡Ayuda! ¡Mis pagos llevan 3 días fallando!»</p></div>
+ <h3 class="sub">Tres tipos de output, comunes a Jev, Kev, Strands Decider, OpenAI y mammoth-1</h3>
+ <div class="g3 outs">
+  <div class="box"><div class="ty"><small class="tag n">Una de N</small><code>choice</code></div><h3>¿Qué equipo debe atenderlo?</h3><div class="bar"><span>Facturación</span><i><b class="s1" style="width:84.6%"></b></i><span>0,85</span></div><div class="bar"><span>Minorista</span><i><b class="s1" style="width:9.0%"></b></i><span>0,09</span></div><div class="bar"><span>Ventas</span><i><b class="s1" style="width:6.4%"></b></i><span>0,06</span></div></div>
+  <div class="box"><div class="ty"><small class="tag b">Sí o no</small><code>noul</code></div><h3>¿Transmite urgencia?</h3><div class="bar"><span>Sí</span><i><b class="s1" style="width:82.9%"></b></i><span>0,83</span></div><div class="bar"><span>No</span><i><b class="s1" style="width:17.1%"></b></i><span>0,17</span></div></div>
+  <div class="box"><div class="ty"><small class="tag l">Nivel</small><code>score</code></div><h3>¿Cuánta frustración hay?</h3><div class="bar"><span>Calma</span><i><b class="s1" style="width:16.3%"></b></i><span>0,16</span></div><div class="bar"><span>Frustración</span><i><b class="s1" style="width:57.4%"></b></i><span>0,57</span></div><div class="bar"><span>Desánimo</span><i><b class="s1" style="width:26.3%"></b></i><span>0,26</span></div></div>
+ </div>
+ <p class="src">OpenAI llama <code>predicate</code> a <code>noul</code>, y Jev suma <code>box</code>, que ubica algo en una imagen. El nombre System One viene del Sistema 1 de Kahneman: el pensamiento rápido e intuitivo. Ejemplo traducido de la <a href="https://huggingface.co/StrandsAgents/strands-decider-2B-hobson-v19" target="_blank" rel="noopener">ficha de Strands Decider</a>.</p>
+</section>
+
+<section id="que-son" data-p="1">
+ <h2>Eligen entre opciones dadas; no escriben texto</h2>
+ <div class="g3 fill">
+  <div class="box"><h3>Una sola pasada</h3><p>Puntúan todas las opciones a la vez, sin generar token a token.</p></div>
+  <div class="box"><h3>Con probabilidades</h3><p>Cada opción trae la suya. Un umbral decide cuándo confiar.</p></div>
+  <div class="box"><h3>No requiere reentrenamiento</h3><p>Las opciones se describen con palabras. Cambiarlas es editar una frase.</p></div>
+ </div>
+ <div class="g2 fill">
+  <div class="box on"><h3>Buenos para</h3><ul><li>Enrutar a una herramienta o equipo</li><li>Filtrar y priorizar mensajes</li><li>Evaluar respuestas de otro modelo</li></ul></div>
+  <div class="box no"><h3>No muy buenos para</h3><ul><li>Números, conteos y fechas</li><li>Razonar en varios pasos</li><li>Textos largos o adversariales</li></ul></div>
+ </div>
+ <p class="src">Fuentes: <a href="https://docs.typesafe.ai/model-jaggedness/jev-1.13" target="_blank" rel="noopener">límites de Jev</a>, <a href="https://huggingface.co/StrandsAgents/strands-decider-2B-hobson-v19" target="_blank" rel="noopener">ficha de Strands Decider</a>, <a href="https://arxiv.org/abs/2610.18579" target="_blank" rel="noopener">Reading Right, Acting Wrong</a>.</p>
+</section>
+
+<section id="como" data-p="2">
+ <h2>Se ocupan con una petición: texto y opciones</h2>
+ <div class="g2 fill">
+  <div class="code"><h3>Formato input</h3><pre>POST /v1/systemone
+{
+  "state": "¿Lloverá en Madrid mañana?",
+  "questions": {"route": {
+    "type": "choice",
+    "instructions": "Which capability does
+      the user's question need?",
+    "criteria": {
+      "weather": "weather forecast or…",
+      "calendar": "events, meetings or…",
+      "todo": "to-do tasks and…",
+      "not_applicable": "anything else…"
+}}}}</pre></div>
+  <div class="code"><h3>Output</h3><div class="box on" id="res"></div><pre id="out" hidden></pre><button class="btn fmt" id="fmt" type="button" aria-pressed="false">Formato</button><p>El código decide con esa confianza: actuar, preguntar o escalar a un LLM.</p></div>
+ </div>
+ <p class="src">Este ejemplo usa el tipo <code>choice</code> (una de N). Respuesta grabada del decider de este repo.</p>
+</section>
+
+<section id="comparacion" data-p="3">
+ <h2>Flexibles como un prompt, cerrados como un clasificador</h2>
+ <div class="grow" style="gap:1rem">
+  <div class="pipe box on"><h3>Modelo de decisión</h3><div class="steps"><span>Texto + opciones</span><em>→</em><span class="hot">Una pasada</span><em>→</em><span>Probabilidades</span></div><p>Categoría nueva: se describe</p></div>
+  <div class="pipe box no"><h3>LLM clásico</h3><div class="steps"><span>Prompt</span><em>→</em><div class="loop"><span class="hl">LLM</span><em>→</em><span>Un token más</span><u></u><small>otra pasada por cada token</small></div><em>→</em><span>Texto libre</span></div><p>Categoría nueva: editar el prompt</p></div>
+  <div class="pipe box"><h3>Embedding + clasificador</h3><div class="steps"><span>Texto</span><em>→</em><span class="he">Vector</span><em>→</em><span class="he">Cabeza entrenada</span><em>→</em><span>Probabilidades</span></div><p>Categoría nueva: etiquetar y reentrenar</p></div>
+ </div>
+ <p class="big call"><a href="https://arxiv.org/abs/2610.18579" target="_blank" rel="noopener">[Fuente]</a> Frente a un LLM que razona, Jev es 11 veces más rápido, con un 12 % menos de acierto.</p>
+ <p class="src">Jev 1.13 y GPT-6.1 eligiendo la siguiente acción de un agente: 206 y 2276 ms; accuracy de 76,3 % y 88,4 % (12 puntos porcentuales). Li y otros, 2026, preprint con benchmark propio. No se encontró una medición que incluya también embeddings.</p>
+</section>
+
+<section id="cuando" data-p="4">
+ <h2>Cuándo conviene cada uno</h2>
+ <div class="g3" id="cols">
+  <button type="button" class="box col"><h3>Modelo de decisión</h3><p>Muchas decisiones cerradas y repetidas</p></button>
+  <button type="button" class="box col"><h3>LLM clásico</h3><p>Redactar, explicar o razonar</p></button>
+  <button type="button" class="box col"><h3>Embedding + clasificador</h3><p>Categorías estables y volumen muy alto</p></button>
+ </div>
+ <div class="grow scroll"><table id="mx"></table></div>
+ <p class="src">Clic en una característica, un modelo o una celda. ✓ indica que encaja. Criterio orientativo: validar con datos propios.</p>
+</section>
+
+<section id="ejemplo" data-p="5">
+ <h2>Ejemplo: elegir la herramienta de un asistente</h2>
+ <div class="tabs" id="pre" role="group" aria-label="Pregunta"></div>
+ <div class="ctl"><label>Umbral de confianza <input type="range" id="th" min="0" max="1" step="0.05" value="0.3"><output id="thv"></output></label><label><input type="checkbox" id="fail"> El router no responde</label><div class="leg" aria-label="Leyenda"><span><i class="s1"></i>Modelo de decisión</span><span><i class="llm"></i>LLM</span><span><i class="py"></i>Python puro</span></div></div>
+ <div class="scroll grow"><div id="dag"><svg id="wires" aria-hidden="true"></svg>
+  <div class="node" id="nQ"><small>Pregunta</small><strong id="qt"></strong></div>
+  <div class="node" id="nR"><strong>Strands Decider 2B</strong><div id="pb" style="margin:.4rem 0"></div><small id="ct"></small><div id="conf"><b></b><u></u></div></div>
+  <div class="br" id="br"></div>
+  <div class="node" id="nA"><small id="at"></small><strong id="ans"></strong></div>
+ </div></div>
+ <p class="src">Respuestas grabadas del decider y de Qwen2.5-1.5B en CPU, con «hoy» fijado en el 8 de noviembre de 2026. El clima es inventado. En un caso real, un LLM leería la pregunta y llamaría a la herramienta con sus argumentos; en esta demo lo hace Python con reglas.</p>
+</section>
+
+<section id="carrera" data-p="5">
+ <h2>Puntuar fue 5,8 veces más rápido que generar, con el mismo modelo base</h2>
+ <div class="grow" style="gap:1.4rem">
+  <div class="box"><h3 style="margin-bottom:.8rem">Tiempo medio de respuesta</h3><div id="race"></div></div>
+  <div class="box"><table class="stack" id="exp"><thead><tr><th>Modelo</th><th>Preguntas</th><th>Accuracy</th><th>Tiempo medio</th><th>Mediana / p95</th><th>Tokens de entrada</th><th>Tokens de salida</th></tr></thead><tbody>
+   <tr><th>Strands Decider 2B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">100 % (24/24)</td><td data-l="Tiempo medio">1,87 s</td><td data-l="Mediana / p95">1,84 / 2,09 s</td><td data-l="Tokens de entrada">112,9</td><td data-l="Tokens de salida">1,0</td></tr>
+   <tr><th>LLM Qwen2.5-1.5B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">83 % (20/24)</td><td data-l="Tiempo medio">5,02 s</td><td data-l="Mediana / p95">4,93 / 5,42 s</td><td data-l="Tokens de entrada">112,5</td><td data-l="Tokens de salida">1,3</td></tr>
+   <tr><th>LLM Qwen3.5-2B-Base</th><td data-l="Preguntas">24</td><td data-l="Accuracy">88 % (21/24)</td><td data-l="Tiempo medio">10,80 s</td><td data-l="Mediana / p95">10,50 / 12,91 s</td><td data-l="Tokens de entrada">117,9</td><td data-l="Tokens de salida">2,75</td></tr>
+  </tbody></table></div>
+ </div>
+ <p class="src">Experimento propio: solo la elección de ruta, en una CPU y una sola ejecución. Tiempos y tokens por pregunta; el 95 % de las preguntas tardó como máximo el p95. La diferencia de accuracy equivale a 3 o 4 preguntas.</p>
+</section>
+
+<section id="aplicaciones" data-p="6">
+ <h2>Aplicaciones: ruteo y mucho más</h2>
+ <div class="g4 fill">
+  <div class="box"><h3>Ruteo</h3><p>¿Qué herramienta, equipo o modelo debe atenderlo?</p><small class="tag n">Una de N</small></div>
+  <div class="box"><h3>Clasificación</h3><p>¿Qué tema o intención tiene el mensaje?</p><small class="tag n">Una de N</small></div>
+  <div class="box"><h3>Riesgo de mensajes</h3><p>¿Hay fraude, datos personales o manipulación?</p><small class="tag b">Sí o no</small></div>
+  <div class="box"><h3>Priorización</h3><p>¿Qué tan urgente o grave es el caso?</p><small class="tag l">Nivel</small></div>
+  <div class="box"><h3>Evaluación de respuestas</h3><p>¿Qué tan bien cumple la rúbrica?</p><small class="tag l">Nivel</small></div>
+  <div class="box"><h3>Control de agentes</h3><p>¿Están los datos para llamar a la herramienta?</p><small class="tag b">Sí o no</small></div>
+  <div class="box"><h3>Orden de búsquedas</h3><p>¿Qué tan relevante es cada resultado?</p><small class="tag l">Nivel</small></div>
+  <div class="box"><h3>Escalamiento</h3><p>¿Hace falta que lo revise una persona?</p><small class="tag b">Sí o no</small></div>
+ </div>
+ <p class="src">En riesgo de mensajes sirven como una señal más, no como única defensa. Casos basados en la <a href="https://huggingface.co/StrandsAgents/strands-decider-2B-hobson-v19" target="_blank" rel="noopener">ficha de Strands Decider</a> y en <a href="https://simonwillison.net/2026/Sep/21/jev/" target="_blank" rel="noopener">Simon Willison sobre Jev</a>; las preguntas son ilustrativas.</p>
+</section>
+
+<section id="opciones" data-p="7">
+ <h2>Qué opciones hay</h2>
+ <div class="grow"><div class="box"><table class="stack"><thead><tr><th>Modelo</th><th>Parámetros</th><th>USD por millón de tokens de entrada</th><th>Pesos</th><th>Acceso</th></tr></thead><tbody id="opt"></tbody></table></div></div>
+ <p class="src">Consultado el 29 de diciembre de 2026. La salida no se cobra. Modelo local: sin costo por token, pero se paga el servidor que lo aloja.</p>
+</section>
+
+<section id="cierre" data-p="8">
+ <h2>Resumen</h2>
+ <div class="grow" style="gap:1.6rem"><div class="g3">
+  <div class="box"><h3>Qué son</h3><p>Modelos que puntúan opciones dadas en una sola pasada e indican su confianza.</p></div>
+  <div class="box"><h3>Cómo y cuándo</h3><p>Enviar texto y opciones. Usar en decisiones cerradas y repetidas; dejar al LLM redactar y razonar.</p></div>
+  <div class="box"><h3>Qué opciones hay</h3><p>Por API: Jev y OpenAI. Con pesos abiertos: Kev, Strands Decider y mammoth-1.</p></div>
+ </div>
+ <div class="box"><h3>Casos de uso, según el tipo de output</h3><div class="g3 uses">
+   <div><small class="tag n">Una de N</small><ul><li>Ruteo</li><li>Clasificación</li></ul></div>
+   <div><small class="tag b">Sí o no</small><ul><li>Riesgo de mensajes</li><li>Control de agentes</li><li>Escalamiento</li></ul></div>
+   <div><small class="tag l">Nivel</small><ul><li>Priorización</li><li>Evaluación de respuestas</li><li>Orden de búsquedas</li></ul></div>
+  </div></div>
+ </div>
+</section>
+
+</main>
+<nav aria-label="Partes de la presentación"><div class="parts" id="parts"></div><span id="num"></span><button type="button" id="prev" aria-label="Anterior">←</button><button type="button" id="next" aria-label="Siguiente">→</button></nav>
+<script>
+{
+const $=i=>document.getElementById(i), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const es=(n,d)=>n.toFixed(d).replace('.',',');
+const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+const chips=(box,labels,fn)=>labels.forEach((l,i)=>{const b=el('button','chip',l);b.type='button';b.onclick=()=>fn(i);box.append(b)});
+const bar=(box,name,cls)=>{const r=el('div','bar'),i=el('i'),b=el('b',cls),v=el('span');i.append(b);r.append(el('span','',name),i,v);box.append(r);return{b,v}};
+
+/* Matriz: fila = característica, columna = modelo; [texto, encaja] */
+const MX=[['Lista cerrada de categorías',['Sí, se describe',1],['No la necesita',0],['Sí, fija al entrenar',1]],
+['Ejemplos etiquetados',['Pocos, para el umbral',0],['Pocos, para evaluar',0],['Muchos, para entrenar',1]],
+['Razonar en varios pasos',['Limitado',0],['Su punto fuerte',1],['No razona',0]],
+['Categorías cambian seguido',['Editar la descripción',1],['Editar el prompt',1],['Etiquetar y reentrenar',0]]];
+const MN=['Modelo de decisión','LLM clásico','Embedding + clasificador'],cards=[...$('cols').children];let pickd='';
+const cell=(tag,txt,ro,co)=>{const t=el(tag),b=el('button','',txt);b.type='button';b.dataset.r=ro;b.dataset.c=co;b.onclick=()=>pick(ro,co);t.append(b);return t};
+const pick=(ro,co)=>{const k=ro+','+co,off=k===pickd;pickd=off?'':k;
+ const fit=(i,j)=>MX[i][j+1][1],rows=off?[]:ro>=0?[ro]:[0,1,2,3].filter(i=>fit(i,co)),cols=off?[]:co>=0?[co]:[0,1,2].filter(j=>fit(ro,j));
+ $('mx').querySelectorAll('button').forEach(b=>{const i=+b.dataset.r,j=+b.dataset.c,inR=rows.includes(i),inC=cols.includes(j);
+  b.classList.toggle('hit',i>=0&&j>=0&&inR&&inC);b.classList.toggle('on',(inR||inC)&&!(i>=0&&j>=0&&inR&&inC))});
+ $('cols').classList.toggle('act',!off);cards.forEach((c,j)=>c.classList.toggle('win',cols.includes(j)))};
+{const h=el('tr');h.append(el('th'));MN.forEach((n,j)=>h.append(cell('th',n,-1,j)));$('mx').append(h);
+ MX.forEach(([n,...v],i)=>{const t=el('tr');t.append(cell('th',n,i,-1));v.forEach(([x,ok],j)=>{const d=cell('td',x,i,j);if(ok)d.firstChild.className='ok';t.append(d)});$('mx').append(t)});
+ cards.forEach((c,j)=>c.onclick=()=>pick(-1,j))}
+
+/* Flujo del repo: respuestas grabadas del decider y del LLM */
+const REC=[
+{"q": "¿Tengo reuniones el 9 de noviembre?", "choice": "calendar", "p": {"weather": 0.009, "calendar": 0.9721, "todo": 0.0025, "not_applicable": 0.0164}, "conf": 0.9628, "tool": {"ok": true, "data": [{"date": "2026-11-09", "start_time": "09:00:00", "title": "Reunión diaria del equipo", "start_time_24h": "09:00"}, {"date": "2026-11-09", "start_time": "11:30:00", "title": "Ensayo de la demo del router System 1", "start_time_24h": "11:30"}, {"date": "2026-11-09", "start_time": "16:00:00", "title": "1:1 con mi responsable", "start_time_24h": "16:00"}], "error": null}, "reply": "Sí, tienes reuniones el 9 de noviembre. Las más cercanas son:\n- Reunión diaria del equipo a las 09:00\n- Ensayo de la demo del router System 1 a las 11:30\n- Un 1:1 con tu responsable a las 16:00", "llm_ms": 31699},
+{"q": "¿Lloverá en Madrid mañana?", "choice": "weather", "p": {"weather": 0.9758, "calendar": 0.0068, "todo": 0.0014, "not_applicable": 0.0159}, "conf": 0.9677, "tool": {"ok": true, "data": {"place": "Madrid", "date": "2026-11-09", "condition": "soleado", "temp_min_c": 8, "temp_max_c": 12, "precipitation_chance": 10}, "error": null}, "reply": "No lloverá en Madrid mañana.", "llm_ms": 16199},
+{"q": "¿Qué tareas están pendientes?", "choice": "todo", "p": {"weather": 0.0122, "calendar": 0.0169, "todo": 0.8918, "not_applicable": 0.0791}, "conf": 0.8557, "tool": {"ok": true, "data": {"Hacer la compra": "hecha", "Preparar la presentación de System 1": "pendiente", "Llamar al dentista": "pendiente", "Pagar la factura de la luz": "hecha"}, "error": null}, "reply": "Todavía hay dos tareas pendientes:\n- Preparar la presentación de System 1\n- Llamar al dentista", "llm_ms": 19286},
+{"q": "Cuéntame un chiste", "choice": "not_applicable", "p": {"weather": 0.0323, "calendar": 0.02, "todo": 0.0252, "not_applicable": 0.9225}, "conf": 0.8967},
+{"q": "¿Qué hago mañana?", "choice": "not_applicable", "p": {"weather": 0.042, "calendar": 0.3847, "todo": 0.1052, "not_applicable": 0.4681}, "conf": 0.2908}];
+const R=[['weather','Clima'],['calendar','Calendario'],['todo','Tareas'],['not_applicable','No aplica']];
+const MSG={not_applicable:'No puedo responder a esta pregunta, haz otra.',low:'No estoy seguro de qué me preguntas. ¿Puedes reformularlo o dar más detalles?',err:'Algo ha salido mal, inténtalo de nuevo.'};
+const B={};[...R,['low','Pedir aclaración'],['err','Error del router']].forEach(([k,n],i)=>{const d=el('div','node '+(i<3?'isllm':'ispy')),s=el('small');d.append(el('strong','',n),s);$('br').append(d);B[k]={d,s,idle:i<3?'la llama un LLM':'mensaje fijo'}});
+const PB={};R.forEach(([k,n])=>PB[k]=bar($('pb'),n,'s1'));
+const W={};['q',...Object.keys(B).flatMap(k=>['r-'+k,'a-'+k])].forEach(k=>{W[k]=document.createElementNS('http://www.w3.org/2000/svg','path');$('wires').append(W[k])});
+let sel=0,route='calendar';
+const wire=()=>{const o=$('dag').getBoundingClientRect();
+ const L=(p,a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),x1=x.right-o.left,y1=x.top+x.height/2-o.top,x2=y.left-o.left,y2=y.top+y.height/2-o.top,m=(x2-x1)/2;p.setAttribute('d',`M${x1} ${y1}C${x1+m} ${y1} ${x2-m} ${y2} ${x2} ${y2}`)};
+ L(W.q,$('nQ'),$('nR'));W.q.setAttribute('class','lit');
+ for(const k in B){L(W['r-'+k],$('nR'),B[k].d);L(W['a-'+k],B[k].d,$('nA'));for(const p of['r-','a-'])W[p+k].setAttribute('class',k===route?'lit':'')}};
+const sum=t=>{if(!t.ok)return'✗ '+t.error;const d=t.data;
+ if(Array.isArray(d))return d.length+(d.length===1?' evento':' eventos')+(d[0]?' el '+d[0].date.slice(8)+'/'+d[0].date.slice(5,7):'');
+ if(d.place)return d.place+': '+d.condition+', '+d.temp_min_c+'–'+d.temp_max_c+' °C';
+ return Object.values(d).filter(x=>x==='pendiente').length+' pendientes de '+Object.keys(d).length};
+const flow=()=>{const x=REC[sel],t=+$('th').value,f=$('fail').checked;$('thv').textContent=es(t,2);press($('pre'),sel);$('qt').textContent=x.q;
+ route=f?'err':x.conf<t?'low':x.choice;const tool=!f&&x.tool&&route===x.choice;
+ R.forEach(([k])=>{PB[k].b.style.width=(f?0:x.p[k]*100)+'%';PB[k].v.textContent=f?'–':es(x.p[k],2)});
+ $('nR').classList.toggle('err',f);$('nA').className='node '+(tool?'isllm':'ispy');$('ct').textContent=f?'Sin respuesta tras un reintento':`Confianza ${es(x.conf,2)} ${x.conf<t?'<':'≥'} umbral ${es(t,2)}`;
+ $('conf').firstChild.style.width=(f?0:x.conf*100)+'%';$('conf').lastChild.style.left=`calc(${t*100}% - 1.5px)`;
+ for(const k in B){B[k].d.classList.toggle('dim',k!==route);B[k].s.textContent=k===route&&tool?sum(x.tool):B[k].idle}
+ $('at').textContent=tool?`Redactada por el LLM en ${Math.round(x.llm_ms/1000)} s`:'Mensaje fijo, sin LLM';$('ans').textContent=tool?x.reply:MSG[route];wire()};
+chips($('pre'),REC.map(r=>r.q),i=>{sel=i;$('fail').checked=false;flow()});$('th').oninput=flow;$('fail').onchange=flow;flow();
+const rw=new ResizeObserver(wire);rw.observe($('dag'));rw.observe($('nA'));
+
+/* Respuesta del decider en «Cómo se ocupan» */
+{const x=REC[1];R.forEach(([k])=>{const b=bar($('res'),k,'s1');b.b.style.width=x.p[k]*100+'%';b.v.textContent=es(x.p[k],2)});$('res').append(el('p','big','Confianza: '+es(x.conf,2)));
+ $('out').textContent=`{
+  "model": "…",
+  "answers": {"route": {
+    "type": "choice",
+    "choice": "${x.choice}",
+    "probabilities": {
+${R.map(([k])=>`      "${k}": ${x.p[k]}`).join(',\n')}
+    },
+    "confidence": ${x.conf}
+  }},
+  "usage": {"input_tokens": 112, "output_tokens": 1}
+}`;
+ $('fmt').onclick=()=>{const on=$('out').hidden;$('out').hidden=!on;$('res').hidden=on;$('fmt').setAttribute('aria-pressed',on)}}
+
+/* Tiempo medio por modelo (bench-results.md) */
+$('race').style.setProperty('--w','13em');
+[['Strands Decider 2B',1.87,'s1'],['LLM Qwen2.5-1.5B',5.02,'llm'],['LLM Qwen3.5-2B-Base',10.8,'llm']].forEach(([n,s,c])=>{const b=bar($('race'),n,c);b.b.style.width=s/10.8*100+'%';b.v.textContent=es(s,2)+' s'});
+
+/* Opciones actuales */
+const O=[['Jev 1.16','TypeSafe','No publicados','0,042','Cerrados',[['Consola','https://console.typesafe.ai/'],['Documentación','https://docs.typesafe.ai/introduction']]],
+['OpenAI Decisions API','GPT-6 Luna','No publicados','0,10','Cerrados',[['Guía','https://developers.openai.com/api/docs/guides/decisions'],['Probar','https://platform.openai.com/decisions']]],
+['mammoth-1','Baseten','27B','0,10, o modelo local','Abiertos',[['API','https://www.baseten.co/library/mammoth-1/'],['Hugging Face','https://huggingface.co/baselabs/mammoth-1']]],
+['Kev','Jared Palmer','0,8B, 4B, 9B y 27B','Modelo local','Abiertos',[['GitHub','https://github.com/jaredpalmer/kev'],['Demo','https://huggingface.co/spaces/jaredpalmer/kev']]],
+['Strands Decider','AWS, el de este repo','2B a 31B','Modelo local','Abiertos',[['GitHub','https://github.com/strands-labs/strands-decider'],['Hugging Face','https://huggingface.co/StrandsAgents']]]];
+O.forEach(([n,w,p,c,o,ls])=>{const t=el('tr'),h=el('th','',n);h.append(el('small','',w));const td=(l,x,m)=>{const d=el('td','',x);d.dataset.l=l;if(m)d.append(el('small','',m));return d};
+ const a=td('Acceso','');ls.forEach(([x,u],i)=>{const k=el('a','',x);k.href=u;k.target='_blank';k.rel='noopener';if(i)a.append(' · ');a.append(k)});
+ t.append(h,td('Parámetros',p),td('USD por millón de tokens',c),td('Pesos',o),a);$('opt').append(t)});
+
+/* Navegación */
+const S=[...document.querySelectorAll('section')];let cur=0;
+[['portada','Inicio'],['definicion','Qué son'],['como','Cómo se ocupan'],['comparacion','Comparación'],['cuando','Cuándo'],['ejemplo','Ejemplo'],['aplicaciones','Aplicaciones'],['opciones','Opciones'],['cierre','Resumen']].forEach(([h,t])=>{const a=el('a','',t);a.href='#'+h;a.onclick=e=>{e.preventDefault();go(S.findIndex(s=>s.id===h))};$('parts').append(a)});
+const mark=i=>{cur=i;$('num').textContent=(i+1)+' / '+S.length;[...$('parts').children].forEach((a,j)=>a.classList.toggle('on',j==S[i].dataset.p));try{history.replaceState(null,'','#'+S[i].id)}catch{}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const go=(i,jump)=>{i=Math.max(0,Math.min(S.length-1,i));S[i].scrollIntoView({behavior:jump||calm?'instant':'smooth',block:'start',inline:'start'});mark(i)};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.ctrlKey||e.metaKey||e.altKey)return;
+ const i={ArrowRight:cur+1,PageDown:cur+1,ArrowLeft:cur-1,PageUp:cur-1,Home:0,End:S.length-1}[e.key];if(i!=null){e.preventDefault();go(i)}});
+const near=()=>{let b=cur,m=1e9;S.forEach((s,i)=>{const r=s.getBoundingClientRect(),d=Math.abs(r.left)+Math.abs(r.top);if(d<m){m=d;b=i}});if(b!==cur)mark(b)};
+let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(near,200)};$('deck').addEventListener('scroll',later);addEventListener('scroll',later);
+addEventListener('hashchange',()=>{const i=S.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)go(i)});
+const first=S.findIndex(s=>'#'+s.id===location.hash);first>0?go(first,true):mark(0);
+let wd=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wd){wd=innerWidth;go(cur,true)}});
+}
+</script>
+</body>
+</html>
