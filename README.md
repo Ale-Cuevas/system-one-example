@@ -2,6 +2,37 @@
 
 Demo de enrutado de herramientas con un modelo "System 1": Strands Decider 2B (local) clasifica cada pregunta en una ruta (`weather`, `calendar`, `todo`, `not_applicable`), una herramienta de LangChain obtiene los datos y un LLM local (Qwen2.5-1.5B-Instruct) escribe la respuesta, siempre en español.
 
+## Cómo funciona
+
+```mermaid
+flowchart TD
+    U["Pregunta del usuario"] --> R["Router System 1<br/>Strands Decider 2B"]
+
+    R -- "weather" --> TW["Tool Clima"]
+    R -- "calendar" --> TC["Tool Calendario"]
+    R -- "todo" --> TT["Tool To-Do"]
+    R -- "not_applicable,<br/>confianza baja o error" --> K["Mensaje fijo<br/>(sin LLM)"]
+
+    TW --> L["LLM<br/>Qwen2.5-1.5B-Instruct"]
+    TC --> L
+    TT --> L
+    U -- "pregunta original" --> L
+
+    L --> A["Respuesta final<br/>en español"]
+    K --> A
+
+    classDef io fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
+    classDef router fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f;
+    classDef tool fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d;
+    classDef llm fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d;
+    class U,A io;
+    class R router;
+    class TW,TC,TT tool;
+    class L llm;
+```
+
+El router solo elige la ruta. La herramienta de esa ruta obtiene los datos y el LLM escribe la respuesta con ellos. Si la pregunta está fuera de alcance, la confianza es baja o el router falla, se devuelve un mensaje fijo sin usar el LLM. El diagrama completo y el detalle de cada componente están en la [especificación](system1-router-diagram.md).
+
 ## Presentación
 
 **[presentacion-system-one.html](presentacion-system-one.html)**: diapositivas sobre los modelos de decisión (System One): qué son, cuándo convienen, qué opciones hay y este repo como ejemplo.
