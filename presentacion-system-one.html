@@ -359,9 +359,9 @@ $('race').style.setProperty('--w','13em');
 [['Strands Decider 2B',1.87,'s1'],['LLM Qwen2.5-1.5B',5.02,'llm'],['LLM Qwen3.5-2B-Base',10.8,'llm']].forEach(([n,s,c])=>{const b=bar($('race'),n,c);b.b.style.width=s/10.8*100+'%';b.v.textContent=es(s,2)+' s'});
 
 /* Opciones actuales */
-const O=[['Jev 1.16','TypeSafe','No publicados','0,042','Cerrados',[['Consola','https://console.typesafe.ai/'],['Documentación','https://docs.typesafe.ai/introduction']]],
-['OpenAI Decisions API','GPT-6 Luna','No publicados','0,10','Cerrados',[['Guía','https://developers.openai.com/api/docs/guides/decisions'],['Probar','https://platform.openai.com/decisions']]],
-['mammoth-1','Baseten','27B','0,10, o modelo local','Abiertos',[['API','https://www.baseten.co/library/mammoth-1/'],['Hugging Face','https://huggingface.co/baselabs/mammoth-1']]],
+const O=[['Jev 1.16','TypeSafe','No publicados','$0,042','Cerrados',[['Consola','https://console.typesafe.ai/'],['Documentación','https://docs.typesafe.ai/introduction']]],
+['OpenAI Decisions API','GPT-6 Luna','No publicados','$0,10','Cerrados',[['Guía','https://developers.openai.com/api/docs/guides/decisions'],['Probar','https://platform.openai.com/decisions']]],
+['mammoth-1','Baseten','27B','$0,10, o modelo local','Abiertos',[['API','https://www.baseten.co/library/mammoth-1/'],['Hugging Face','https://huggingface.co/baselabs/mammoth-1']]],
 ['Kev','Jared Palmer','0,8B, 4B, 9B y 27B','Modelo local','Abiertos',[['GitHub','https://github.com/jaredpalmer/kev'],['Demo','https://huggingface.co/spaces/jaredpalmer/kev']]],
 ['Strands Decider','AWS, el de este repo','2B a 31B','Modelo local','Abiertos',[['GitHub','https://github.com/strands-labs/strands-decider'],['Hugging Face','https://huggingface.co/StrandsAgents']]]];
 O.forEach(([n,w,p,c,o,ls])=>{const t=el('tr'),h=el('th','',n);h.append(el('small','',w));const td=(l,x,m)=>{const d=el('td','',x);d.dataset.l=l;if(m)d.append(el('small','',m));return d};
