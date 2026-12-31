@@ -219,33 +219,7 @@ h2{font-size:2.3rem;max-width:none;margin:0 -4.5rem;padding:1.5rem 4.5rem 1.6rem
  <p class="src">Clic en una característica, un modelo o una celda. ✓ indica que encaja. Criterio orientativo: validar con datos propios.</p>
 </section>
 
-<section id="ejemplo" data-p="5">
- <h2>Ejemplo: elegir la herramienta de un asistente</h2>
- <div class="tabs" id="pre" role="group" aria-label="Pregunta"></div>
- <div class="ctl"><label>Umbral de confianza <input type="range" id="th" min="0" max="1" step="0.05" value="0.3"><output id="thv"></output></label><label><input type="checkbox" id="fail"> El router no responde</label><div class="leg" aria-label="Leyenda"><span><i class="s1"></i>Modelo de decisión</span><span><i class="llm"></i>LLM</span><span><i class="py"></i>Python puro</span></div></div>
- <div class="scroll grow"><div id="dag"><svg id="wires" aria-hidden="true"></svg>
-  <div class="node" id="nQ"><small>Pregunta</small><strong id="qt"></strong></div>
-  <div class="node" id="nR"><strong>Strands Decider 2B</strong><div id="pb" style="margin:.4rem 0"></div><small id="ct"></small><div id="conf"><b></b><u></u></div></div>
-  <div class="br" id="br"></div>
-  <div class="node" id="nA"><small id="at"></small><strong id="ans"></strong></div>
- </div></div>
- <p class="src">Respuestas grabadas del decider y de Qwen2.5-1.5B en CPU, con «hoy» fijado en el 8 de noviembre de 2026. El clima es inventado. En un caso real, un LLM leería la pregunta y llamaría a la herramienta con sus argumentos; en esta demo lo hace Python con reglas.</p>
-</section>
-
-<section id="carrera" data-p="5">
- <h2>Puntuar fue 5,8 veces más rápido que generar, con el mismo modelo base</h2>
- <div class="grow" style="gap:1.4rem">
-  <div class="box"><h3 style="margin-bottom:.8rem">Tiempo medio de respuesta</h3><div id="race"></div></div>
-  <div class="box"><table class="stack" id="exp"><thead><tr><th>Modelo</th><th>Preguntas</th><th>Accuracy</th><th>Tiempo medio</th><th>Mediana / p95</th><th>Tokens de entrada</th><th>Tokens de salida</th></tr></thead><tbody>
-   <tr><th>Strands Decider 2B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">100 % (24/24)</td><td data-l="Tiempo medio">1,87 s</td><td data-l="Mediana / p95">1,84 / 2,09 s</td><td data-l="Tokens de entrada">112,9</td><td data-l="Tokens de salida">1,0</td></tr>
-   <tr><th>LLM Qwen2.5-1.5B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">83 % (20/24)</td><td data-l="Tiempo medio">5,02 s</td><td data-l="Mediana / p95">4,93 / 5,42 s</td><td data-l="Tokens de entrada">112,5</td><td data-l="Tokens de salida">1,3</td></tr>
-   <tr><th>LLM Qwen3.5-2B-Base</th><td data-l="Preguntas">24</td><td data-l="Accuracy">88 % (21/24)</td><td data-l="Tiempo medio">10,80 s</td><td data-l="Mediana / p95">10,50 / 12,91 s</td><td data-l="Tokens de entrada">117,9</td><td data-l="Tokens de salida">2,75</td></tr>
-  </tbody></table></div>
- </div>
- <p class="src">Experimento propio: solo la elección de ruta, en una CPU y una sola ejecución. Tiempos y tokens por pregunta; el 95 % de las preguntas tardó como máximo el p95. La diferencia de accuracy equivale a 3 o 4 preguntas.</p>
-</section>
-
-<section id="aplicaciones" data-p="6">
+<section id="aplicaciones" data-p="5">
  <h2>Aplicaciones: ruteo y mucho más</h2>
  <div class="g4 fill">
   <div class="box"><h3>Ruteo</h3><p>¿Qué herramienta, equipo o modelo debe atenderlo?</p><small class="tag n">Una de N</small></div>
@@ -260,10 +234,36 @@ h2{font-size:2.3rem;max-width:none;margin:0 -4.5rem;padding:1.5rem 4.5rem 1.6rem
  <p class="src">En riesgo de mensajes sirven como una señal más, no como única defensa. Casos basados en la <a href="https://huggingface.co/StrandsAgents/strands-decider-2B-hobson-v19" target="_blank" rel="noopener">ficha de Strands Decider</a> y en <a href="https://simonwillison.net/2026/Sep/21/jev/" target="_blank" rel="noopener">Simon Willison sobre Jev</a>; las preguntas son ilustrativas.</p>
 </section>
 
-<section id="opciones" data-p="7">
+<section id="opciones" data-p="6">
  <h2>Qué opciones hay</h2>
  <div class="grow"><div class="box"><table class="stack"><thead><tr><th>Modelo</th><th>Parámetros</th><th>USD por millón de tokens de entrada</th><th>Pesos</th><th>Acceso</th></tr></thead><tbody id="opt"></tbody></table></div></div>
  <p class="src">Consultado el 29 de diciembre de 2026. La salida no se cobra. Modelo local: sin costo por token, pero se paga el servidor que lo aloja.</p>
+</section>
+
+<section id="ejemplo" data-p="7">
+ <h2>Ejemplo: elegir la herramienta de un asistente</h2>
+ <div class="tabs" id="pre" role="group" aria-label="Pregunta"></div>
+ <div class="ctl"><label>Umbral de confianza <input type="range" id="th" min="0" max="1" step="0.05" value="0.3"><output id="thv"></output></label><label><input type="checkbox" id="fail"> El router no responde</label><div class="leg" aria-label="Leyenda"><span><i class="s1"></i>Modelo de decisión</span><span><i class="llm"></i>LLM</span><span><i class="py"></i>Python puro</span></div></div>
+ <div class="scroll grow"><div id="dag"><svg id="wires" aria-hidden="true"></svg>
+  <div class="node" id="nQ"><small>Pregunta</small><strong id="qt"></strong></div>
+  <div class="node" id="nR"><strong>Strands Decider 2B</strong><div id="pb" style="margin:.4rem 0"></div><small id="ct"></small><div id="conf"><b></b><u></u></div></div>
+  <div class="br" id="br"></div>
+  <div class="node" id="nA"><small id="at"></small><strong id="ans"></strong></div>
+ </div></div>
+ <p class="src">Respuestas grabadas del decider y de Qwen2.5-1.5B en CPU, con «hoy» fijado en el 8 de noviembre de 2026. El clima es inventado. En un caso real, un LLM leería la pregunta y llamaría a la herramienta con sus argumentos; en esta demo lo hace Python con reglas.</p>
+</section>
+
+<section id="carrera" data-p="7">
+ <h2>Puntuar fue 5,8 veces más rápido que generar, con el mismo modelo base</h2>
+ <div class="grow" style="gap:1.4rem">
+  <div class="box"><h3 style="margin-bottom:.8rem">Tiempo medio de respuesta</h3><div id="race"></div></div>
+  <div class="box"><table class="stack" id="exp"><thead><tr><th>Modelo</th><th>Preguntas</th><th>Accuracy</th><th>Tiempo medio</th><th>Mediana / p95</th><th>Tokens de entrada</th><th>Tokens de salida</th></tr></thead><tbody>
+   <tr><th>Strands Decider 2B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">100 % (24/24)</td><td data-l="Tiempo medio">1,87 s</td><td data-l="Mediana / p95">1,84 / 2,09 s</td><td data-l="Tokens de entrada">112,9</td><td data-l="Tokens de salida">1,0</td></tr>
+   <tr><th>LLM Qwen2.5-1.5B</th><td data-l="Preguntas">24</td><td data-l="Accuracy">83 % (20/24)</td><td data-l="Tiempo medio">5,02 s</td><td data-l="Mediana / p95">4,93 / 5,42 s</td><td data-l="Tokens de entrada">112,5</td><td data-l="Tokens de salida">1,3</td></tr>
+   <tr><th>LLM Qwen3.5-2B-Base</th><td data-l="Preguntas">24</td><td data-l="Accuracy">88 % (21/24)</td><td data-l="Tiempo medio">10,80 s</td><td data-l="Mediana / p95">10,50 / 12,91 s</td><td data-l="Tokens de entrada">117,9</td><td data-l="Tokens de salida">2,75</td></tr>
+  </tbody></table></div>
+ </div>
+ <p class="src">Experimento propio: solo la elección de ruta, en una CPU y una sola ejecución. Tiempos y tokens por pregunta; el 95 % de las preguntas tardó como máximo el p95. La diferencia de accuracy equivale a 3 o 4 preguntas.</p>
 </section>
 
 <section id="cierre" data-p="8">
@@ -370,7 +370,7 @@ O.forEach(([n,w,p,c,o,ls])=>{const t=el('tr'),h=el('th','',n);h.append(el('small
 
 /* Navegación */
 const S=[...document.querySelectorAll('section')];let cur=0;
-[['portada','Inicio'],['definicion','Qué son'],['como','Cómo se ocupan'],['comparacion','Comparación'],['cuando','Cuándo'],['ejemplo','Ejemplo'],['aplicaciones','Aplicaciones'],['opciones','Opciones'],['cierre','Resumen']].forEach(([h,t])=>{const a=el('a','',t);a.href='#'+h;a.onclick=e=>{e.preventDefault();go(S.findIndex(s=>s.id===h))};$('parts').append(a)});
+[['portada','Inicio'],['definicion','Qué son'],['como','Cómo se ocupan'],['comparacion','Comparación'],['cuando','Cuándo'],['aplicaciones','Aplicaciones'],['opciones','Opciones'],['ejemplo','Ejemplo'],['cierre','Resumen']].forEach(([h,t])=>{const a=el('a','',t);a.href='#'+h;a.onclick=e=>{e.preventDefault();go(S.findIndex(s=>s.id===h))};$('parts').append(a)});
 const mark=i=>{cur=i;$('num').textContent=(i+1)+' / '+S.length;[...$('parts').children].forEach((a,j)=>a.classList.toggle('on',j==S[i].dataset.p));try{history.replaceState(null,'','#'+S[i].id)}catch{}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const go=(i,jump)=>{i=Math.max(0,Math.min(S.length-1,i));S[i].scrollIntoView({behavior:jump||calm?'instant':'smooth',block:'start',inline:'start'});mark(i)};
